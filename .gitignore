@@ -1,8 +1,9 @@
-node_modules/
-.env
 .DS_Store
-*.log
-.vscode/
+.env
 .idea/
-features.md
+.vscode/
+*.log
+*.zip
 HANDOFF_CONTEXT.md
+features.md
+node_modules/

@@ -1,0 +1,13 @@
+{
+  "name": "yt-deepnote",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Only for the tests. The extension itself has no dependencies and no build step.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/notes.mjs && node tests/library.mjs",
+    "zip": "git archive --format=zip -o yt-deepnote.zip HEAD manifest.json background.js core.js editor.js panel.js content.js sidepanel.js home.js panel.css home.css sidepanel.html home.html icons LICENSE"
+  },
+  "devDependencies": { "playwright-core": "1.66.1" }
+}

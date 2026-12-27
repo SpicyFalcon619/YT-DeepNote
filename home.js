@@ -1,178 +1,214 @@
-document.addEventListener('DOMContentLoaded', () => {
-  loadNotes();
+// home.js: the library. Every saved video on the left, its note on the right, ready to read, edit, print and take away.
+(() => {
+  const DN = globalThis.DN;
+  const { esc, icons: I } = DN;
+  const $ = (id) => document.getElementById(id);
+  let all = [];
+  let open = null; // the one on the right: { id, entry }
+  let dirty = false;
+  let wrote = '';
+  let saving;
+  const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; // the thumbnail is gone or there is no network
+  let settings;
 
-  document.getElementById('btnRefresh').addEventListener('click', loadNotes);
-});
+  const title = (n) => n.entry.videoData?.title || `Video ${n.id}`;
+  const lib = $('lib');
+  $('logo').innerHTML = I.logo;
+  $('more').innerHTML = I.more;
+  $('back').innerHTML = I.back;
+  $('find').insertAdjacentHTML('afterbegin', I.search);
+  const marks = { zip: I.down, backup: I.copy, restore: I.again };
+  for (const b of $('menu').children) b.insertAdjacentHTML('afterbegin', marks[b.dataset.all]);
+  $('acts').innerHTML = [['watch', I.play, 'Watch'], ['copy', I.copy, 'Copy'], ['file', I.down, 'Markdown'], ['notion', I.notion, 'Notion'], ['print', I.print, 'Print or PDF'], ['remove', I.trash, 'Delete']].map(([k, icon, name]) => `<button data-act="${k}" class="${k === 'watch' ? 'solid' : ''}">${icon}${name}</button>`).join('');
 
-const PREFIX = 'yt_data_'; // the key the editor and the side panel save under
+  const editor = new DN.Editor(document.querySelector('.host'), {
+    canCapture: false, now: () => undefined, command() {},
+    seek: (t) => window.open(DN.link(open.id, t), '_blank', 'noopener'),
+    change() { if (!open) return; dirty = true; clearTimeout(saving); saving = setTimeout(save, 600); },
+  });
+  async function save() {
+    clearTimeout(saving);
+    if (!dirty || !open) return;
+    dirty = false;
+    open.entry.htmlNotes = editor.empty ? '' : editor.html;
+    open.entry.edited = Date.now();
+    wrote = JSON.stringify(open.entry);
+    await DN.store.set(open.id, open.entry);
+    row(open);
+  }
 
-function escapeHtml(text) {
-  return String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
-}
+  function toast(text, label, act) {
+    const t = $('toast');
+    clearTimeout(toast.timer);
+    t.innerHTML = `<span>${esc(text)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
+    t.hidden = false;
+    if (label) t.querySelector('button').onclick = () => { t.hidden = true; act(); };
+    toast.timer = setTimeout(() => { t.hidden = true; }, label ? 9000 : 3200);
+  }
+  function look() {
+    lib.classList.toggle('dark', settings.theme === 'dark' || (settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches));
+    lib.classList.toggle('no-times', !settings.showTimes);
+    lib.style.setProperty('--accent', settings.accentColor);
+    editor.draw();
+  }
 
-// Reads saved notes without running or loading anything in them
-function parseNotes(html) {
-  return new DOMParser().parseFromString(html || '', 'text/html').body;
-}
+  /* The list */
+  const words = (n) => (n.words ??= [title(n), n.entry.videoData?.channel || '', ...n.entry.bookmarks.map((b) => b.name), DN.plain(n.entry.htmlNotes)].join('  '));
+  /** The text around the first hit, with the hit marked */
+  function around(text, q) {
+    const at = text.toLowerCase().indexOf(q);
+    if (at < 0) return esc(text.slice(0, 90));
+    return `${at > 24 ? '...' : ''}${esc(text.slice(Math.max(0, at - 24), at))}<mark>${esc(text.slice(at, at + q.length))}</mark>${esc(text.slice(at + q.length, at + 80))}`;
+  }
+  const line = (n, q) => {
+    const v = n.entry.videoData || {};
+    const body = DN.plain(n.entry.htmlNotes) || n.entry.bookmarks.map((b) => b.name).join(', ');
+    return `<img src="https://i.ytimg.com/vi/${encodeURIComponent(n.id)}/mqdefault.jpg" alt="" loading="lazy"><b>${q ? around(title(n), q) : esc(title(n))}</b><small>${[v.channel, DN.day(n.entry.edited), n.entry.bookmarks.length ? `${n.entry.bookmarks.length} mark${n.entry.bookmarks.length > 1 ? 's' : ''}` : ''].filter(Boolean).map(esc).join(', ')}</small><small>${q ? around(body, q) : esc(body.slice(0, 90))}</small>`;
+  };
+  function draw() {
+    const q = $('q').value.trim().toLowerCase();
+    const by = $('sort').value;
+    const text = (n) => (by === 'channel' ? `${n.entry.videoData?.channel || '\uffff'} ` : '') + title(n);
+    const found = all.filter((n) => !q || q.split(/\s+/).every((w) => words(n).toLowerCase().includes(w)))
+      .sort((a, b) => (by === 'edited' ? (b.entry.edited || 0) - (a.entry.edited || 0) || text(a).localeCompare(text(b)) : text(a).localeCompare(text(b))));
+    $('list').innerHTML = found.map((n) => `<li><button data-id="${esc(n.id)}" ${open?.id === n.id ? 'aria-current="true"' : ''}>${line(n, q)}</button></li>`).join('');
+    $('count').textContent = q ? `${found.length} of ${all.length} videos` : `${all.length} video${all.length === 1 ? '' : 's'}`;
+  }
+  function row(n) { n.words = undefined; const b = $('list').querySelector(`[data-id="${CSS.escape(n.id)}"]`); if (b) b.innerHTML = line(n, $('q').value.trim().toLowerCase()); }
 
-// Opening a video saves an empty entry too; those are no notes
-function hasContent(entry) {
-  if (!entry) return false;
-  if (entry.bookmarks && entry.bookmarks.length) return true;
-  const body = parseNotes(entry.htmlNotes);
-  return !!(body.textContent.trim() || body.querySelector('img'));
-}
-
-function loadNotes() {
-  const grid = document.getElementById('notesGrid');
-  grid.innerHTML = '<div class="loading-state">Loading notes...</div>';
-
-  chrome.storage.local.get(null, (items) => {
-    const notes = [];
-    for (const key in items) {
-      if (!key.startsWith(PREFIX) || !hasContent(items[key])) continue;
-      // Notes saved before 1.2.1 carry no title: the id in the key still leads to the video
-      const id = key.slice(PREFIX.length);
-      notes.push({
-        key: key,
-        data: { ...items[key], videoData: { id, title: items[key].videoData?.title || `Video ${id}` } }
-      });
-    }
-
-    if (notes.length === 0) {
-      grid.innerHTML = '<div class="empty-state">No notes found. Open a YouTube video to start taking notes!</div>';
+  /* The note */
+  async function show(id) {
+    await save();
+    open = all.find((n) => n.id === id) || null;
+    dirty = false;
+    lib.classList.toggle('reading', !!open);
+    $('note').hidden = !open;
+    $('empty').hidden = !!open;
+    $('list').querySelectorAll('button').forEach((b) => b.toggleAttribute('aria-current', b.dataset.id === id));
+    if (!open) {
+      $('empty').innerHTML = all.length ? '<h2>Pick a video</h2><p>Its note opens here.</p>' : '<h2>No notes yet</h2><p>Open any YouTube video and press <kbd>Alt N</kbd>. What you write there is kept here.</p>';
+      document.title = 'Your notes: YT DeepNote';
+      history.replaceState(null, '', location.pathname);
       return;
     }
+    const v = open.entry.videoData || {};
+    document.title = title(open);
+    history.replaceState(null, '', `#${encodeURIComponent(id)}`);
+    $('title').textContent = title(open);
+    $('about').textContent = [v.channel, v.length && DN.time(v.length), open.entry.edited && `Edited ${DN.day(open.entry.edited)}`].filter(Boolean).join(', ');
+    $('thumb').href = DN.link(id);
+    $('thumb').firstElementChild.src = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`;
+    $('marks').innerHTML = open.entry.bookmarks.map((b) => `<li><a href="${esc(DN.link(id, b.time))}" target="_blank" rel="noopener" style="--c:${DN.KINDS[DN.kind(b.color)][0]}" title="${esc(b.name)}"><i>${DN.time(b.time)}</i><span>${esc(b.name)}</span></a></li>`).join('');
+    editor.html = open.entry.htmlNotes;
+    $('page').scrollTop = 0;
+  }
+  async function load() { all = await DN.store.all(); draw(); }
 
-    // Sort by most recently edited (if we have a timestamp, else by title)
-    // We don't have a specific lastEdited timestamp in the old data structure, so we'll just sort by video title
-    notes.sort((a, b) => {
-      const t1 = a.data.videoData?.title || '';
-      const t2 = b.data.videoData?.title || '';
-      return t1.localeCompare(t2);
-    });
-
-    grid.innerHTML = '';
-    notes.forEach(note => {
-      const card = createNoteCard(note);
-      grid.appendChild(card);
-    });
+  const act = {
+    watch: () => window.open(DN.link(open.id), '_blank', 'noopener'),
+    copy: async () => { await DN.copy(open.id, open.entry); toast('Copied, with working time links.'); },
+    file: () => DN.download(open.id, open.entry),
+    print: () => window.print(),
+    async notion() {
+      const n = open;
+      if (!settings.notionToken || !settings.notionDbId) { toast('Connect Notion first: open a video, then the settings in your notes.'); return; }
+      toast('Sending to Notion');
+      const r = await DN.notion(n.id, n.entry);
+      if (!r?.ok) throw new Error(r?.error || 'Notion did not answer.');
+      n.entry.notion = { id: r.id, url: r.url };
+      wrote = JSON.stringify(n.entry);
+      await DN.store.set(n.id, n.entry);
+      toast(r.updated ? 'Your Notion page is up to date.' : 'Your note is in Notion.', 'Open', () => window.open(r.url, '_blank', 'noopener'));
+    },
+    async remove() {
+      const n = open;
+      await DN.store.remove(n.id);
+      all = all.filter((x) => x !== n);
+      open = null;
+      await show(null);
+      draw();
+      toast('Note deleted', 'Undo', async () => { await DN.store.set(n.id, n.entry); all.push(n); draw(); show(n.id); });
+    },
+  };
+  $('acts').addEventListener('click', async (e) => {
+    const how = e.target.closest('button')?.dataset.act;
+    if (!how) return;
+    await save();
+    try { await act[how](); } catch (x) { toast(x.message); }
   });
-}
 
-function createNoteCard(note) {
-  const { videoData, htmlNotes, bookmarks } = note.data;
-  
-  const card = document.createElement('div');
-  card.className = 'note-card';
-
-  const id = encodeURIComponent(videoData.id);
-  const videoUrl = `https://www.youtube.com/watch?v=${id}`;
-  const thumbnail = `https://img.youtube.com/vi/${id}/hqdefault.jpg`;
-  const title = escapeHtml(videoData.title);
-  const numBookmarks = bookmarks ? bookmarks.length : 0;
-  
-  // A rough estimate of note length
-  const noteLength = htmlNotes ? htmlNotes.replace(/<[^>]*>?/gm, '').trim().length : 0;
-  
-  card.innerHTML = `
-    <a href="${videoUrl}" target="_blank" class="card-thumbnail">
-      <img src="${thumbnail}" alt="">
-      <div class="play-overlay">
-        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg>
-      </div>
-    </a>
-    <div class="card-content">
-      <a href="${videoUrl}" target="_blank" class="card-title" title="${title}">
-        ${title}
-      </a>
-      <div class="card-meta">
-        <span>${numBookmarks} Bookmarks</span>
-        <span>${noteLength > 0 ? 'Has Notes' : 'Empty'}</span>
-      </div>
-      <div class="card-actions">
-        <button class="btn secondary btn-export" data-key="${note.key}">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          Export
-        </button>
-        <button class="btn secondary danger btn-delete" data-key="${note.key}">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-          Delete
-        </button>
-      </div>
-    </div>
-  `;
-
-  card.querySelector('img').addEventListener('error', e => { e.target.style.visibility = 'hidden'; });
-
-  const btnDelete = card.querySelector('.btn-delete');
-  btnDelete.addEventListener('click', () => {
-    if (confirm('Are you sure you want to delete these notes? This cannot be undone.')) {
-      chrome.storage.local.remove(note.key, () => {
-        card.style.transform = 'scale(0.9)';
-        card.style.opacity = '0';
-        setTimeout(() => {
-          card.remove();
-          if (document.querySelectorAll('.note-card').length === 0) {
-            loadNotes();
-          }
-        }, 300);
+  /* All of them */
+  const today = () => new Date().toISOString().slice(0, 10);
+  const whole = {
+    zip() {
+      if (!all.length) { toast('There is nothing to export yet.'); return; }
+      const names = new Set();
+      const files = all.flatMap((n) => {
+        let name = DN.fileName(title(n));
+        for (let i = 2; names.has(name.toLowerCase()); i++) name = `${DN.fileName(title(n))} ${i}`;
+        names.add(name.toLowerCase());
+        const { md, files: pics } = DN.toMarkdown(n.id, n.entry, { folder: `images/${n.id}` });
+        return [{ name: `${name}.md`, data: md }, ...pics.map((p) => ({ name: p.name, data: DN.bytes(p.src) }))];
       });
-    }
+      DN.save(`YT DeepNote ${today()}.zip`, DN.zip(files));
+    },
+    async backup() {
+      const notes = Object.fromEntries(all.map((n) => [n.id, n.entry]));
+      DN.save(`YT DeepNote backup ${today()}.json`, new Blob([JSON.stringify({ app: 'yt-deepnote', version: 2, notes, playlists: await DN.store.playlists() })], { type: 'application/json' }));
+    },
+    restore: () => $('file').click(),
+  };
+  $('file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (data.app !== 'yt-deepnote' || !data.notes) throw new Error();
+      let added = 0;
+      for (const [id, raw] of Object.entries(data.notes)) {
+        const mine = all.find((n) => n.id === id);
+        const entry = DN.entry(raw);
+        if (!/^[\w-]{3,20}$/.test(id) || !DN.hasContent(entry) || (mine && (mine.entry.edited || 0) >= (entry.edited || 0))) continue; // the newer one stays
+        await DN.store.set(id, entry);
+        added++;
+      }
+      const lists = await DN.store.playlists();
+      for (const [id, l] of Object.entries(data.playlists || {})) if (Array.isArray(l?.completed)) lists[id] = { completed: [...new Set([...(lists[id]?.completed || []), ...l.completed.map(String)])] };
+      await DN.store.savePlaylists(lists);
+      await load();
+      await show(null);
+      toast(added ? `${added} note${added > 1 ? 's' : ''} restored.` : 'Everything in this backup is here already.');
+    } catch { toast('This file is not a YT DeepNote backup.'); }
   });
+  $('more').addEventListener('click', () => { $('menu').hidden = !$('menu').hidden; });
+  $('menu').addEventListener('click', async (e) => { const how = e.target.closest('button')?.dataset.all; $('menu').hidden = true; await save(); whole[how]?.(); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#menu, #more')) $('menu').hidden = true; });
+  document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG' && !e.target.src.startsWith('data:')) e.target.src = BLANK; }, true);
+  $('list').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.id); });
+  $('back').addEventListener('click', () => show(null));
+  $('q').addEventListener('input', draw);
+  $('sort').addEventListener('change', draw);
+  addEventListener('keydown', (e) => { if (e.key === '/' && !e.target.closest?.('input, [contenteditable]')) { e.preventDefault(); $('q').focus(); } });
+  addEventListener('pagehide', save);
+  addEventListener('beforeprint', () => editor.paint());
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', look);
 
-  const btnExport = card.querySelector('.btn-export');
-  btnExport.addEventListener('click', () => {
-    exportToMarkdown(note.data);
+  DN.store.watch(async (changes) => {
+    if (Object.keys(DN.DEFAULTS).some((k) => changes[k])) { settings = await DN.store.settings(); look(); }
+    const keys = Object.keys(changes).filter((k) => k.startsWith(DN.store.key('')));
+    if (!keys.length || keys.every((k) => open && k === DN.store.key(open.id) && JSON.stringify(changes[k].newValue) === wrote)) return;
+    const id = open?.id;
+    const same = !id || !keys.includes(DN.store.key(id));
+    if (dirty) return; // writing here wins; the next change brings the list up to date
+    const kept = open;
+    all = await DN.store.all();
+    if (same && kept) { all = all.map((n) => (n.id === id ? kept : n)); draw(); } else { open = null; draw(); if (id) show(id); }
   });
-
-  return card;
-}
-
-function exportToMarkdown(data) {
-  const { videoData, htmlNotes, bookmarks } = data;
-  
-  let md = `# ${videoData.title}\n\n`;
-  md += `URL: https://www.youtube.com/watch?v=${videoData.id}\n\n`;
-  
-  if (bookmarks && bookmarks.length > 0) {
-    md += `## Bookmarks\n\n`;
-    bookmarks.forEach(bm => {
-      const mins = Math.floor(bm.time / 60);
-      const secs = Math.floor(bm.time % 60).toString().padStart(2, '0');
-      md += `- [${mins}:${secs}] ${bm.name}\n`;
-    });
-    md += `\n`;
-  }
-
-  md += `## Notes\n\n`;
-  
-  if (htmlNotes) {
-    let html = htmlNotes;
-    // Replace custom formatting
-    html = html.replace(/<b>(.*?)<\/b>/g, '**$1**');
-    html = html.replace(/<i>(.*?)<\/i>/g, '*$1*');
-    html = html.replace(/<strike>(.*?)<\/strike>/g, '~~$1~~');
-    
-    // Create a temporary element to extract text while preserving line breaks
-    const el = parseNotes(html);
-    
-    // Simple block element handling for newlines
-    const blocks = el.querySelectorAll('div, p, h1, h2, ul, ol, li');
-    blocks.forEach(block => {
-      block.appendChild(document.createTextNode('\n'));
-    });
-    
-    md += el.textContent;
-  } else {
-    md += `*No notes taken.*`;
-  }
-
-  const blob = new Blob([md], { type: 'text/markdown' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `YT_Notes_${videoData.id}.md`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
+  (async () => {
+    settings = await DN.store.settings();
+    look();
+    await load();
+    show(decodeURIComponent(location.hash.slice(1)) || (innerWidth > 760 ? $('list').querySelector('button')?.dataset.id : null) || null);
+  })();
+})();

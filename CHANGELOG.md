@@ -1,3 +1,32 @@
+# Changelog
+
+# YT DeepNote v2.0.0
+
+Rewritten from the first line. Notes, bookmarks, playlists and settings from version 1 are kept.
+
+**New**
+
+- **Times in the margin.** Every line remembers when you wrote it, and the line that belongs to the moment is lit while the video plays.
+- **Quote what was just said** (`Alt Q`), from the captions of the last 15 seconds.
+- **Marks have names and kinds:** important, idea, example, question, review. They are named after what was said.
+- **Chapters as headings**, checklists, highlights, links, and a `/` menu for everything you can insert.
+- **The library** replaces the dashboard: search in all notes, edit, print or PDF, export everything, backup and restore.
+- Light theme, "like YouTube" theme, pause while typing, keys to play and jump without leaving the text.
+
+**Better**
+
+- The window opens over the suggestions, not over the video.
+- Markdown export has working time links and real picture files.
+- Notion gets formatting, checklists and pictures, finds the title column by itself, and sending again replaces the old page.
+- Settings check the Notion connection and say in plain words what is wrong.
+- Undo instead of "are you sure".
+
+**Fixed**
+
+- Marks in the side panel can be clicked. In version 1 nothing happened.
+- No wrong times during advertisements.
+- One permission fewer (`activeTab`), and no fonts loaded from Google.
+
 # YT DeepNote v1.2.1
 
 - **The Home dashboard shows your notes.** It looked for them under a name nothing saves to, so it was always empty. Notes you already have appear too; the ones saved before this version are named after the video's id until you open that video again and change something.
@@ -10,7 +39,7 @@
 
 We've supercharged YT DeepNote with a highly-requested feature for course-takers: The Playlist Tracker, along with massive under-the-hood stability improvements for data sync and usability!
 
-## ✨ What's New in v1.2.0
+## What's New in v1.2.0
 
 ### 1. YouTube Playlist Progress Tracker
 When navigating to a YouTube playlist, YT DeepNote now silently scrapes the series and adds a brand new **Playlist Progress** section to your UI.
@@ -38,7 +67,7 @@ Resizing images via native browser handles (dragging the image corners) inside t
 
 Congratulations! The beta tags have been dropped, and YT DeepNote v1.1.0 is officially wrapped up and pushed to your main branch. This version introduces massive improvements to the architecture and user experience.
 
-## ✨ What's New in v1.1.0
+## What's New in v1.1.0
 
 ### 1. Chrome Side Panel Integration
 The "Dock" button no longer relies on a simulated sidebar. It now triggers Chrome's Native Side Panel API (`chrome.sidePanel`), shifting your entire WYSIWYG note-taking environment into a resilient, permanent browser sidebar.
@@ -58,7 +87,7 @@ The formatting toolbar is now dynamic. As you click or type anywhere in your not
 ### 5. Seamless "Fullscreen" Settings
 By default, the floating red launcher and the immersive UI now intelligently hide themselves when you enter true Fullscreen mode in YouTube, protecting your cinematic experience. You can toggle this behavior at any time from the new checkbox in the settings menu.
 
-## 🛠️ Quality of Life Fixes
+## Quality of Life Fixes
 - **Bookmark Overflows:** The bookmarks list now features an elegant internal scrollbar to prevent it from pushing the UI off-screen.
 - **Color Picker Scaling:** The active red bookmark circle now expands beautifully without being cropped by container edges.
 - **Drag Safety:** Added rigorous screen-boundary constraints to ensure the floating UI can never be dragged out-of-bounds or lost under your browser tabs.

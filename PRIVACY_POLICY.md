@@ -1,27 +1,41 @@
-# Privacy Policy for YT DeepNote
+# Privacy policy of YT DeepNote
 
-**Last Updated:** May 28, 2026
+Last updated: 28 December 2026
 
-YT DeepNote ("we", "our", or "us") is committed to protecting your privacy. This Privacy Policy explains how your data is handled when you use the YT DeepNote browser extension.
+YT DeepNote keeps your notes on your own computer. There is no account, no server of ours, no analytics and no advertising. We cannot see your notes.
 
-## 1. Data We Collect and How We Use It
-YT DeepNote is designed to be a local-first extension. 
+## What is stored, and where
 
-- **Notes, Screenshots & Bookmarks:** All of your notes, captured screenshots, and video bookmarks are stored completely locally on your device within your browser's local storage (`chrome.storage.local`). We do not have access to this data, and it is never transmitted to our servers.
-- **Notion Integration:** If you choose to enable the Notion Sync feature, you must manually provide your own Notion API Token. This token is stored locally on your device. When you trigger a sync, your browser communicates directly with Notion's official API (`api.notion.com`) to securely transmit your notes. We do not act as a middleman and never see your token or notes.
+| What | Where | Leaves your computer? |
+|---|---|---|
+| Notes, video frames, marks, playlist progress | Your browser's local extension storage | No, unless you export it or send it to Notion |
+| Title, channel and length of the videos you take notes on | The same place | The same |
+| Settings, and your Notion secret if you enter one | The same place | The secret goes to Notion only, to sign in |
 
-## 2. Third-Party Services
-Our extension interacts with the following third-party services based on your usage:
-- **YouTube:** To overlay the note-taking interface and capture video timestamps/screenshots.
-- **Notion:** (Optional) To sync your notes directly to your Notion workspace using your personal API key.
+## What the extension reads
 
-We encourage you to review the privacy policies of these third-party services.
+On YouTube pages it reads the video's position, title, channel, chapters, playlist and the captions shown on the screen, to put times, names and quotes in your notes. Captions are kept in memory only, until you quote them or leave the video.
 
-## 3. Data Retention and Deletion
-Because your data is stored locally on your machine, you have complete control over it. You can delete your notes or uninstall the extension at any time, which will permanently wipe the data from your browser's storage.
+## Connections it makes
 
-## 4. Changes to This Privacy Policy
-We may update this Privacy Policy from time to time. If we make significant changes, we will update the "Last Updated" date at the top of this document.
+- **Notion** (`api.notion.com`): only if you connect it, and only when you press Send to Notion or Save and check. The note goes straight from your browser to Notion. [Notion's privacy policy](https://www.notion.com/privacy) applies there.
+- **YouTube's picture server** (`i.ytimg.com`): the library shows the thumbnail of each video you have notes on.
 
-## 5. Contact Us
-If you have any questions or suggestions about our Privacy Policy, do not hesitate to contact us at [Your Contact Email/Link].
+There are no other connections.
+
+## Permissions
+
+| Permission | Why |
+|---|---|
+| `storage`, `unlimitedStorage` | To keep your notes; frames need more room than Chrome's normal limit |
+| `sidePanel` | To show the notes in Chrome's side panel |
+| `youtube.com` | To show the notes beside the video and read its position |
+| `api.notion.com` | To send notes to Notion when you ask for it |
+
+## Deleting your data
+
+Delete a note in the library, or remove the extension: Chrome then deletes everything it stored. Pages you sent to Notion stay in Notion.
+
+## Changes and contact
+
+Changes to this policy appear in this file with a new date. For questions, open an issue at [github.com/SpicyFalcon619/YT-DeepNote/issues](https://github.com/SpicyFalcon619/YT-DeepNote/issues).

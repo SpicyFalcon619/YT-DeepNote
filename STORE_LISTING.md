@@ -1,31 +1,43 @@
-# Chrome Web Store Listing - YT DeepNote
+# Chrome Web Store listing
 
-## Title (Max 45 characters)
-YT DeepNote - YouTube Notes & Notion Sync
+## Title (at most 75 characters)
 
-## Short Description (Max 132 characters)
-Take beautiful, timestamped Markdown notes directly on top of YouTube videos and instantly sync them to Notion.
+YT DeepNote: notes for YouTube, with Markdown and Notion
 
-## Long Description (Max 16,000 characters)
-YT DeepNote is the ultimate note-taking companion for students, researchers, and lifelong learners on YouTube. Stop switching between tabs and losing context. With YT DeepNote, a powerful rich-text Markdown editor floats seamlessly over your YouTube video, allowing you to capture insights the moment they happen.
+## Short description (at most 132 characters)
 
-**Key Features:**
-- 📝 **In-Video Floating Editor:** Take notes without ever leaving the video player. Move, resize, and dock the editor anywhere on your screen.
-- ⏱️ **Timestamped Bookmarks:** One click drops a clickable timestamp bookmark. Click a bookmark to instantly jump the video to that exact moment.
-- 📸 **Quick Screenshots:** Capture screenshots of the video directly into your notes with a single click. Images are resizable right inside the editor!
-- 🔄 **Notion Sync:** Automatically push your perfectly formatted Markdown notes, complete with images and timestamps, directly to your Notion workspace.
-- 🎨 **Beautiful UI:** A sleek, glassmorphic dark-mode design that looks natively integrated with YouTube.
-- 📁 **Markdown Export:** Don't use Notion? Export your notes and screenshots instantly to a clean, highly readable Markdown (.md) file for Obsidian, Logseq, or VSCode.
-- 📚 **Playlist Progress Tracking:** Seamlessly tracks your progress through YouTube playlists, automatically checking off videos as you finish them.
+Notes for YouTube that remember when you wrote them. Mark moments, keep frames and quotes, save to Markdown or Notion.
 
-**Privacy First:**
-Your notes belong to you. All draft data is stored locally in your browser. YT DeepNote only connects to external services (like Notion) when you explicitly provide an API token.
+## Description
 
-*Boost your learning retention and start taking deeper notes today!*
+Write beside the video. Every line keeps its moment, and one click brings you back to it.
 
-## Search Keywords (Max 5)
-1. YouTube Notes
-2. Notion Sync
-3. Timestamp Bookmarks
-4. Video Screenshots
-5. Markdown Editor
+WRITE
+- The time lands in the margin by itself
+- Put the video frame in the note with one key
+- Quote what was just said, from the captions
+- Headings, checklists, code, highlights and links; type / to see everything
+
+MARK
+- Mark a moment without stopping. It appears on the player's progress bar
+- Five kinds: important, idea, example, question, review
+
+KEEP
+- A library with search over all your notes
+- Markdown with pictures, for Obsidian or Logseq
+- Notion, with your formatting, checklists and frames
+- Print or PDF, and a full backup
+
+STUDY
+- A checklist for playlists that ticks itself off
+- Beside the video, in Chrome's side panel, or in full screen
+- Light, dark, or the same as YouTube
+
+PRIVATE
+- Your notes stay in your browser. No account, no tracking
+
+Open source under the MIT license. Not connected to YouTube, Google or Notion.
+
+## Pictures
+
+`docs/notes.jpg`, `docs/library.jpg`, `docs/marks.jpg` (the store wants 1280 x 800 or 640 x 400)
