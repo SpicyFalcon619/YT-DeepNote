@@ -96,20 +96,14 @@ async function handleNotionSync(data) {
 
   // Add notes as blocks
   if (notes) {
-    payload.children.push({
-      object: 'block',
-      type: 'paragraph',
-      paragraph: {
-        rich_text: [
-          {
-            type: 'text',
-            text: {
-              content: notes.substring(0, 2000) // Notion block limits
-            }
-          }
-        ]
-      }
-    });
+    // Notion takes at most 2000 characters in one piece, so long notes go as several
+    for (const piece of inPieces(notes, 2000)) {
+      payload.children.push({
+        object: 'block',
+        type: 'paragraph',
+        paragraph: { rich_text: [{ type: 'text', text: { content: piece } }] }
+      });
+    }
   }
 
   // Add bookmarks as blocks
@@ -140,22 +134,47 @@ async function handleNotionSync(data) {
     });
   }
 
-  const response = await fetch('https://api.notion.com/v1/pages', {
-    method: 'POST',
+  // ... and at most 100 blocks in one request: the rest is added to the new page
+  const blocks = payload.children;
+  payload.children = blocks.slice(0, 100);
+  const page = await notion(token, 'POST', 'pages', payload);
+  for (let i = 100; i < blocks.length; i += 100) {
+    await notion(token, 'PATCH', `blocks/${page.id}/children`, { children: blocks.slice(i, i + 100) });
+  }
+  return page;
+}
+
+async function notion(token, method, path, body) {
+  const response = await fetch(`https://api.notion.com/v1/${path}`, {
+    method,
     headers: {
       'Authorization': `Bearer ${token}`,
       'Notion-Version': '2022-06-28',
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(body)
   });
 
   if (!response.ok) {
-    const errorData = await response.json();
+    const errorData = await response.json().catch(() => ({}));
     throw new Error(errorData.message || "Failed to sync to Notion");
   }
 
   return await response.json();
+}
+
+// Cuts at the last line end that fits, or at the limit when there is none; never inside a surrogate pair
+function inPieces(text, most) {
+  const pieces = [];
+  let rest = text;
+  while (rest.length > most) {
+    let cut = rest.lastIndexOf('\n', most - 1) + 1;
+    if (cut < 1) cut = /[\uD800-\uDBFF]/.test(rest[most - 1]) ? most - 1 : most;
+    pieces.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  if (rest) pieces.push(rest);
+  return pieces;
 }
 
 function formatTime(seconds) {

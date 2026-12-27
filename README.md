@@ -2,7 +2,7 @@
 
 **Take real notes on YouTube, without leaving the video.** A Chrome extension that turns a tutorial into a study session: timestamped Markdown notes, bookmarks on the progress bar, screenshots, playlist progress, and one-click sync of the whole session to Notion. It adds no framework and runs inside YouTube's page.
 
-## Features (v1.2.0)
+## Features (v1.2.1)
 
 | | |
 |---|---|

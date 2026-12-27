@@ -1,3 +1,11 @@
+# YT DeepNote v1.2.1
+
+- **The Home dashboard shows your notes.** It looked for them under a name nothing saves to, so it was always empty. Notes you already have appear too; the ones saved before this version are named after the video's id until you open that video again and change something.
+- **The packaged extension contains the dashboard.** The 1.2.0 package was missing its page.
+- **Notion gets the whole note.** Notes over 2,000 characters were cut off, and long bookmark lists were refused.
+- Video titles are shown as plain text everywhere, so a title with code in it cannot change the page.
+- One permission fewer: `scripting` was asked for and never used.
+
 # YT DeepNote v1.2.0 Release
 
 We've supercharged YT DeepNote with a highly-requested feature for course-takers: The Playlist Tracker, along with massive under-the-hood stability improvements for data sync and usability!

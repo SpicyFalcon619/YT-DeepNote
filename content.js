@@ -454,7 +454,7 @@ class YTDeepNote {
           
           <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); text-align: center;">
             <h4 style="margin:0 0 4px 0; color: var(--accent); font-weight: 500;">About YT DeepNote</h4>
-            <p style="margin:0; font-size:12px; color:var(--text-dim); line-height: 1.4;">Your ultimate companion for deep learning on YouTube. Seamlessly capture timestamped Markdown notes, precision bookmarks, and sync them directly to your Notion workspace. v1.2.0</p>
+            <p style="margin:0; font-size:12px; color:var(--text-dim); line-height: 1.4;">Your ultimate companion for deep learning on YouTube. Seamlessly capture timestamped Markdown notes, precision bookmarks, and sync them directly to your Notion workspace. v1.2.1</p>
           </div>
 
           <button class="icon-btn" id="btnCloseSettings" style="position:absolute; top:16px; right:16px">${ICONS.close}</button>
@@ -1370,10 +1370,10 @@ class YTDeepNote {
         const isCompleted = completed.includes(v.id);
         const isActive = currentVideoId === v.id;
         return `
-          <div class="pl-item ${isActive ? 'active' : ''}" data-vid="${v.id}">
+          <div class="pl-item ${isActive ? 'active' : ''}" data-vid="${this.escapeHtml(v.id)}">
             <div class="pl-checkbox ${isCompleted ? 'checked' : ''}" data-action="toggle-complete">${isCompleted ? '✓' : ''}</div>
             <div class="pl-index">${v.index}.</div>
-            <div class="pl-title" title="${v.title}">${v.title}</div>
+            <div class="pl-title" title="${this.escapeHtml(v.title)}">${this.escapeHtml(v.title)}</div>
           </div>
         `;
       }).join('');
@@ -1513,6 +1513,8 @@ class YTDeepNote {
     const key = `yt_data_${this.videoData.videoId}`;
     this.storedData.bookmarks.sort((a,b) => a.time - b.time);
     this.storedData.htmlNotes = this.shadow.getElementById('editor').innerHTML;
+    // The dashboard (home.js) shows this name; the video's id is in the key as well
+    this.storedData.videoData = { id: this.videoData.videoId, title: this.videoData.title };
     chrome.storage.local.set({ [key]: this.storedData });
   }
 
@@ -1571,7 +1573,7 @@ class YTDeepNote {
   }
 
   escapeHtml(unsafe) {
-    return (unsafe||"").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return String(unsafe ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
   }
 
   htmlToMarkdown(html, forNotion = false) {

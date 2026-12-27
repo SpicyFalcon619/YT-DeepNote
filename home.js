@@ -4,6 +4,25 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnRefresh').addEventListener('click', loadNotes);
 });
 
+const PREFIX = 'yt_data_'; // the key the editor and the side panel save under
+
+function escapeHtml(text) {
+  return String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}
+
+// Reads saved notes without running or loading anything in them
+function parseNotes(html) {
+  return new DOMParser().parseFromString(html || '', 'text/html').body;
+}
+
+// Opening a video saves an empty entry too; those are no notes
+function hasContent(entry) {
+  if (!entry) return false;
+  if (entry.bookmarks && entry.bookmarks.length) return true;
+  const body = parseNotes(entry.htmlNotes);
+  return !!(body.textContent.trim() || body.querySelector('img'));
+}
+
 function loadNotes() {
   const grid = document.getElementById('notesGrid');
   grid.innerHTML = '<div class="loading-state">Loading notes...</div>';
@@ -11,12 +30,13 @@ function loadNotes() {
   chrome.storage.local.get(null, (items) => {
     const notes = [];
     for (const key in items) {
-      if (key.startsWith('YT_NOTE_') && items[key].videoData) {
-        notes.push({
-          key: key,
-          data: items[key]
-        });
-      }
+      if (!key.startsWith(PREFIX) || !hasContent(items[key])) continue;
+      // Notes saved before 1.2.1 carry no title: the id in the key still leads to the video
+      const id = key.slice(PREFIX.length);
+      notes.push({
+        key: key,
+        data: { ...items[key], videoData: { id, title: items[key].videoData?.title || `Video ${id}` } }
+      });
     }
 
     if (notes.length === 0) {
@@ -46,8 +66,10 @@ function createNoteCard(note) {
   const card = document.createElement('div');
   card.className = 'note-card';
 
-  const videoUrl = `https://www.youtube.com/watch?v=${videoData.id}`;
-  const thumbnail = `https://img.youtube.com/vi/${videoData.id}/hqdefault.jpg`;
+  const id = encodeURIComponent(videoData.id);
+  const videoUrl = `https://www.youtube.com/watch?v=${id}`;
+  const thumbnail = `https://img.youtube.com/vi/${id}/hqdefault.jpg`;
+  const title = escapeHtml(videoData.title);
   const numBookmarks = bookmarks ? bookmarks.length : 0;
   
   // A rough estimate of note length
@@ -55,14 +77,14 @@ function createNoteCard(note) {
   
   card.innerHTML = `
     <a href="${videoUrl}" target="_blank" class="card-thumbnail">
-      <img src="${thumbnail}" alt="Thumbnail" onerror="this.src='https://via.placeholder.com/640x360.png?text=No+Thumbnail'">
+      <img src="${thumbnail}" alt="">
       <div class="play-overlay">
         <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg>
       </div>
     </a>
     <div class="card-content">
-      <a href="${videoUrl}" target="_blank" class="card-title" title="${videoData.title}">
-        ${videoData.title}
+      <a href="${videoUrl}" target="_blank" class="card-title" title="${title}">
+        ${title}
       </a>
       <div class="card-meta">
         <span>${numBookmarks} Bookmarks</span>
@@ -80,6 +102,8 @@ function createNoteCard(note) {
       </div>
     </div>
   `;
+
+  card.querySelector('img').addEventListener('error', e => { e.target.style.visibility = 'hidden'; });
 
   const btnDelete = card.querySelector('.btn-delete');
   btnDelete.addEventListener('click', () => {
@@ -131,8 +155,7 @@ function exportToMarkdown(data) {
     html = html.replace(/<strike>(.*?)<\/strike>/g, '~~$1~~');
     
     // Create a temporary element to extract text while preserving line breaks
-    const el = document.createElement('div');
-    el.innerHTML = html;
+    const el = parseNotes(html);
     
     // Simple block element handling for newlines
     const blocks = el.querySelectorAll('div, p, h1, h2, ul, ol, li');
@@ -140,7 +163,7 @@ function exportToMarkdown(data) {
       block.appendChild(document.createTextNode('\n'));
     });
     
-    md += el.innerText;
+    md += el.textContent;
   } else {
     md += `*No notes taken.*`;
   }
