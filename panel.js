@@ -124,16 +124,11 @@
     }
     toast(text, label, act) {
       const t = this.$('.toast');
-      clearTimeout(this.toasting);
-      t.innerHTML = `<span>${esc(text)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
-      t.hidden = false;
+      DN.toast(t, text, label, act);
       const r = this.open && this.box.getBoundingClientRect(); // over the notes, not over the video
       t.style.left = r ? `${r.left + r.width / 2}px` : '';
       t.style.maxWidth = r ? `${r.width - 24}px` : '';
       t.style.bottom = r ? `${innerHeight - r.bottom + 60}px` : '';
-      const off = () => { t.hidden = true; };
-      if (label) t.querySelector('button').onclick = () => { off(); act(); };
-      this.toasting = setTimeout(off, label ? 7000 : 3200);
     }
 
     /* The saved video */

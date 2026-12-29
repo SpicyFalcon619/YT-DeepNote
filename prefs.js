@@ -26,6 +26,23 @@
         <p class="dim">${library ? 'Notes stay in this browser. The menu at the top saves a backup of all of them.' : 'Notes stay in this browser. Make a backup of all of them in the library.'}</p></div>`;
   };
 
+  /** A short message at the foot of the window. It goes by itself, with its cross or with Escape, and waits while the mouse is on it. */
+  DN.toast = (t, text, label, act) => {
+    const off = () => { clearTimeout(t.timer); t.hidden = true; document.removeEventListener('keydown', esc1, true); };
+    const esc1 = (e) => { if (e.key === 'Escape') off(); };
+    const wait = () => { clearTimeout(t.timer); t.timer = setTimeout(off, Math.max(label ? 4000 : 1800, 1200 + text.length * 45)); };
+    t.off?.();
+    t.off = off;
+    t.innerHTML = `<span>${esc(text)}</span>${label ? `<button class="act">${esc(label)}</button>` : ''}<button class="shut" aria-label="Close this message" title="Close">${DN.icons.close}</button>`;
+    t.hidden = false;
+    t.onpointerenter = () => clearTimeout(t.timer);
+    t.onpointerleave = wait;
+    t.querySelector('.shut').onclick = off;
+    if (label) t.querySelector('.act').onclick = () => { off(); act(); };
+    document.addEventListener('keydown', esc1, true);
+    wait();
+  };
+
   /** Checks what was typed under Notion, keeps it and says how it went */
   DN.connect = async (host, set) => {
     const says = host.querySelector('.says');

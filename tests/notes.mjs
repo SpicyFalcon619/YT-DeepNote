@@ -81,7 +81,7 @@ await step('captions', async () => {
   await p.locator('footer [data-do=said]').click();
   await p.locator('.toast').waitFor();
   ok('captions off said', /captions/i.test(await p.locator('.toast').innerText()));
-  await p.locator('.toast button').click();
+  await p.locator('.toast .act').click();
   await jump(50);
   await sleep(300);
   await p.evaluate(() => caption(['the loss']));
@@ -113,7 +113,7 @@ await step('mark', async () => {
   await sleep(400);
   await p.keyboard.press('Alt+KeyB');
   await sleep(300);
-  await p.locator('.toast button').click();
+  await p.locator('.toast .act').click();
   await sleep(200);
   await p.keyboard.type('Chain rule');
   let e = await saved();
@@ -131,7 +131,7 @@ await step('mark', async () => {
   await p.locator('.marks li').hover();
   await p.locator('.marks .x').click();
   ok('gone', (await p.locator('.marks li').count()) === 0);
-  await p.locator('.toast button').click();
+  await p.locator('.toast .act').click();
   ok('undo', (await p.locator('.marks li').count()) === 1);
 });
 await step('keys', async () => {

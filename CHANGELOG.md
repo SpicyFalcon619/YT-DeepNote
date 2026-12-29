@@ -14,6 +14,7 @@
 - **Tags.** Write `#calculus` in a note and find every note with it.
 - **Paste a YouTube link** in the search to open that video with your notes.
 - **A first page that explains itself,** instead of an empty white one. The settings can be opened from the library too.
+- **Code looks like code:** coloured, with its language found by itself or picked by you, a copy button, and indents that follow the brackets. Markdown and Notion get the language too.
 - **Correct the time of a line** with a right-click on it. `Ctrl K` makes a link, and an address you type becomes one.
 
 **Better**
@@ -21,12 +22,15 @@
 - `Alt Q` quotes whole sentences from the transcript. Captions no longer have to be on.
 - The line that is playing is shown by a small playhead in the margin instead of a red band across the text.
 - Search opens the note at the words it found.
+- Messages go away sooner, and at once with their cross or `Escape`. They wait while the mouse is on them.
+- The order of your videos is chosen from a list in Notehead's own look, and is remembered.
 - The library says when your last backup was. Notes from the first version get their titles back.
 - The notes find their place beside the video in YouTube's new layout too, and long notes with many frames stay quick.
 
 **Fixed**
 
 - **You can leave a code block.** Enter twice, `Shift Enter` or the arrow down; `Ctrl Enter` gets you out of anything.
+- No white frame around the note you are writing in.
 - Undo works after a frame, a quote or a list was put in.
 - A frame or a quote put into the middle of a list stays there, and the numbers go on.
 - Tab, Backspace and pasting in lists no longer mix up the note. Pasting several lines into a list or a quote keeps them apart.

@@ -24,7 +24,7 @@
       <section id="start" aria-label="How to begin"></section>
       <section id="last" aria-label="Where you stopped"></section>
       <aside id="shelf">
-        <div class="bar"><h1 id="count" role="status"></h1><select id="sort" aria-label="Order"><option value="edited">Last edited</option><option value="title">Title</option><option value="channel">Channel</option></select></div>
+        <div class="bar"><h1 id="count" role="status"></h1><div class="order"><button id="sort" value="edited" aria-haspopup="menu" aria-expanded="false" aria-label="Order: last edited"><span>Last edited</span></button><div class="share pop" id="orders" role="menu" aria-label="Order" hidden><button role="menuitemradio" value="edited" aria-checked="true"><span>Last edited</span></button><button role="menuitemradio" value="title" aria-checked="false"><span>Title</span></button><button role="menuitemradio" value="channel" aria-checked="false"><span>Channel</span></button></div></div></div>
         <div id="tags" class="chips" role="group" aria-label="Tags"></div>
         <ol id="list" aria-label="Videos"></ol>
         <p id="safe"></p>
@@ -45,6 +45,7 @@
     <input type="file" id="file" accept="application/json,.json" hidden>
   </div>
   <script src="core.js"></script>
+  <script src="code.js"></script>
   <script src="editor.js"></script>
   <script src="prefs.js"></script>
   <script src="home.js"></script>

@@ -131,7 +131,7 @@
         const tag = el.tagName;
         if (tag === 'UL' || tag === 'OL') list(el, to);
         else if (tag === 'HR') to.append(doc.createElement('hr'));
-        else if (tag === 'PRE') { const p = make('pre', el); const own = el.cloneNode(true); own.querySelectorAll('br').forEach((b) => b.replaceWith('\n')); p.textContent = own.textContent.replace(/[\u200B\uFEFF]/g, '').replace(/\s+$/, ''); to.append(p); }
+        else if (tag === 'PRE') { const p = make('pre', el); if (DN.isLang?.(el.getAttribute('data-lang') || '')) p.setAttribute('data-lang', el.getAttribute('data-lang')); const own = el.cloneNode(true); own.querySelectorAll('br').forEach((b) => b.replaceWith('\n')); p.textContent = own.textContent.replace(/[\u200B\uFEFF]/g, '').replace(/\s+$/, ''); to.append(p); }
         else if (tag === 'BLOCKQUOTE') { const q = make('blockquote', el); inline(el, q); to.append(q); }
         else if (tag === 'TR') { const p = doc.createElement('p'); p.textContent = [...el.children].map((c) => c.textContent.trim()).join(' | '); to.append(p); }
         else if (/^H\d$/.test(tag)) { const h = make(`h${Math.min(3, Number(tag[1]))}`, el); inline(el, h); to.append(h); }
@@ -266,7 +266,7 @@
       if (/^H\d$/.test(el.tagName)) { if (text()) parts.push(`${'#'.repeat(Number(el.tagName[1]) + 1)} ${time ? `${time} ` : ''}${text()}`); }
       else if (/^(UL|OL)$/.test(el.tagName)) parts.push(items(el, 0).trimEnd());
       else if (el.tagName === 'BLOCKQUOTE') parts.push(`> ${time ? `${time} ` : ''}${text().replace(/\n/g, '\n> ')}`);
-      else if (el.tagName === 'PRE') parts.push(`${time ? `${time}\n\n` : ''}\`\`\`\n${el.textContent.replace(/\n$/, '')}\n\`\`\``);
+      else if (el.tagName === 'PRE') { const fence = '`'.repeat(Math.max(3, ...[...el.textContent.matchAll(/`+/g)].map((m) => m[0].length + 1))); parts.push(`${time ? `${time}\n\n` : ''}${fence}${DN.lang(el).md}\n${el.textContent.replace(/\n$/, '')}\n${fence}`); }
       else if (el.tagName === 'HR') parts.push('---');
       else if (el.tagName === 'FIGURE') {
         const src = el.querySelector('img').getAttribute('src');
@@ -352,7 +352,7 @@
       if (/^H\d$/.test(el.tagName)) push(out, `heading_${el.tagName[1]}`, el);
       else if (/^(UL|OL)$/.test(el.tagName)) items(el, out, 0);
       else if (el.tagName === 'BLOCKQUOTE') push(out, 'quote', el);
-      else if (el.tagName === 'PRE') out.push(block('code', { language: 'plain text', rich_text: DN.pieces(el.textContent, 2000).slice(0, 100).map((p) => run(p)) }));
+      else if (el.tagName === 'PRE') out.push(block('code', { language: DN.lang(el).notion, rich_text: DN.pieces(el.textContent, 2000).slice(0, 100).map((p) => run(p)) }));
       else if (el.tagName === 'HR') out.push(block('divider', {}));
       else if (el.tagName === 'FIGURE') out.push({ picture: el.querySelector('img').getAttribute('src'), time: at.has(el) ? DN.time(at.get(el)) : '' });
       else push(out, 'paragraph', el);

@@ -91,7 +91,15 @@ await step('list', async () => {
   await sleep(200);
   ok('search', (await h.locator('#list [data-id]').count()) === 1 && (await h.locator('#list mark').count()) >= 1);
   await h.fill('#q', '');
-  await h.selectOption('#sort', 'title');
+  await h.click('#sort');
+  ok('sort opens our own list', await h.locator('#orders').isVisible() && !(await h.locator('select').count()) && (await h.locator('#orders span').first().evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgba(0, 0, 0, 0)');
+  await pic(h, 'sort');
+  await h.keyboard.press('Escape');
+  await h.locator('#sort').focus();
+  await h.keyboard.press('ArrowDown');
+  await h.keyboard.press('ArrowDown');
+  await h.keyboard.press('Enter');
+  ok('sorted by title with the keyboard', (await h.locator('#sort').innerText()).trim() === 'Title' && !(await h.locator('#orders').isVisible()));
   await sleep(100);
   await h.locator('#list button', { hasText: 'plain text' }).click();
   ok('first beta note', (await h.locator('.sheet').innerText()).includes('first beta'));
@@ -184,7 +192,7 @@ await step('delete', async () => {
   await h.locator('[data-act=remove]').click();
   await sleep(300);
   ok('deleted', !(await get('yt_data_abc12345678')));
-  await h.locator('#toast button').click();
+  await h.locator('#toast .act').click();
   await sleep(300);
   ok('undo', !!(await get('yt_data_abc12345678')) && /in short/.test(await h.locator('.sheet').innerText()));
   await b.sw.evaluate(() => chrome.storage.local.remove('yt_data_ghi12345678'));

@@ -228,7 +228,7 @@
     const home = full && !full.contains(document.body) ? full : document.body;
     if (host.parentNode !== home) home.append(host);
     if (full && panel.settings.hideInFullscreen && panel.open) { panel.away = true; panel.show(false); } else if (!full && panel.away) { panel.away = false; if (!side) panel.show(true); }
-    panel.$('.toast').hidden = true;
+    panel.$('.toast').off?.();
     if (panel.open) setTimeout(() => panel.place(), 300);
   }
 

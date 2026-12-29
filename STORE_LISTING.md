@@ -17,7 +17,7 @@ WRITE
 - Put the video frame in the note with one key
 - Quote what was just said, in whole sentences
 - Read and search the transcript beside the video
-- Headings, checklists, code, highlights and links; type / to see everything
+- Headings, checklists, code in colour, highlights and links; type / to see everything
 
 MARK
 - Mark a moment without stopping. It appears on the player's progress bar

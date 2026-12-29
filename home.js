@@ -51,12 +51,7 @@
   }
 
   function toast(text, label, act) {
-    const t = $('toast');
-    clearTimeout(toast.timer);
-    t.innerHTML = `<span>${esc(text)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
-    t.hidden = false;
-    if (label) t.querySelector('button').onclick = () => { t.hidden = true; act(); };
-    toast.timer = setTimeout(() => { t.hidden = true; }, label ? 9000 : 3200);
+    DN.toast($('toast'), text, label, act);
   }
   function look() {
     lib.classList.toggle('dark', settings.theme === 'dark' || (settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches));
@@ -296,7 +291,7 @@
     const walk = document.createTreeWalker(document.querySelector('.sheet'), NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) for (const w of q.split(/\s+/)) for (let i = n.data.toLowerCase().indexOf(w); w && i >= 0; i = n.data.toLowerCase().indexOf(w, i + w.length)) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, Math.min(n.length, i + w.length)); hits.push(r); }
     if (!hits.length) return;
-    CSS.highlights.set('found', new Highlight(...hits));
+    CSS.highlights.set('found', Object.assign(new Highlight(...hits), { priority: 1 })); // over the colours of code
     const at = hits[0].getBoundingClientRect().top - $('page').getBoundingClientRect().top;
     if (at > $('page').clientHeight * 0.7) $('page').scrollTop = at - $('page').clientHeight / 3;
   }
@@ -416,9 +411,22 @@
       toast(added ? `${added} note${added > 1 ? 's' : ''} restored.` : 'Everything in this backup is here already.');
     } catch { toast('This file is not a Notehead backup.'); }
   });
-  $('more').addEventListener('click', () => { $('menu').hidden = !$('menu').hidden; });
-  $('menu').addEventListener('click', async (e) => { const how = e.target.closest('button')?.dataset.all; $('menu').hidden = true; await save(); whole[how]?.(); });
-  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#menu, #more')) $('menu').hidden = true; });
+  // The two lists that open under a button: mouse, arrows, Escape
+  for (const [button, list] of [[$('more'), $('menu')], [$('sort'), $('orders')]]) {
+    const open = (yes, focus) => { list.hidden = !yes; button.setAttribute('aria-expanded', String(yes)); if (yes) list.scrollIntoView({ block: 'nearest' }); if (yes && focus) (list.querySelector('[aria-checked=true]') || list.firstElementChild).focus(); };
+    button.addEventListener('click', (e) => open(list.hidden, !e.detail)); // a key press opens it with the first line ready
+    button.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); open(true, true); } });
+    list.addEventListener('keydown', (e) => {
+      const lines = [...list.children];
+      const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (by) { e.preventDefault(); lines[(lines.indexOf(document.activeElement) + by + lines.length) % lines.length].focus(); }
+      if (e.key === 'Escape') { e.preventDefault(); open(false); button.focus(); }
+    });
+    list.addEventListener('click', () => { open(false); if (list.contains(document.activeElement)) button.focus(); });
+    document.addEventListener('pointerdown', (e) => { if (!list.contains(e.target) && !button.contains(e.target)) open(false); });
+    list.addEventListener('focusout', (e) => { if (e.relatedTarget && !list.contains(e.relatedTarget) && e.relatedTarget !== button) open(false); });
+  }
+  $('menu').addEventListener('click', async (e) => { const how = e.target.closest('button')?.dataset.all; await save(); whole[how]?.(); });
   const smaller = (img) => { delete img.dataset.large; img.src = img.src.replace('hq720', 'mqdefault'); };
   document.addEventListener('error', (e) => { if (e.target.tagName !== 'IMG' || e.target.src.startsWith('data:')) return; if ('large' in e.target.dataset) smaller(e.target); else e.target.src = BLANK; }, true);
   document.addEventListener('load', (e) => { if (e.target.dataset && 'large' in e.target.dataset && e.target.naturalWidth < 200) smaller(e.target); }, true); // a grey stand-in: there is no large one
@@ -431,7 +439,19 @@
   $('back').addEventListener('click', () => go('videos'));
   $('q').addEventListener('input', () => { if (view === 'settings') { go('videos'); return; } draw(); if (view === 'marks' || view === 'todo') drawAcross(); });
   $('q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('q').value = ''; $('q').dispatchEvent(new Event('input')); $('q').blur(); } if (e.key === 'Enter' && view !== 'marks' && view !== 'todo') $('list').querySelector('button')?.click(); });
-  $('sort').addEventListener('change', draw);
+  const order = (by) => {
+    const line = [...$('orders').children].find((b) => b.value === by);
+    if (!line) return;
+    for (const b of $('orders').children) b.setAttribute('aria-checked', String(b === line));
+    $('sort').value = by;
+    $('sort').firstElementChild.textContent = line.textContent.trim();
+    $('sort').setAttribute('aria-label', `Order: ${line.textContent.trim().toLowerCase()}`);
+    localStorage.setItem('order', by);
+  };
+  for (const b of $('orders').children) b.insertAdjacentHTML('beforeend', I.tick);
+  $('sort').insertAdjacentHTML('beforeend', I.chev);
+  order(localStorage.getItem('order'));
+  $('orders').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { order(b.value); draw(); } });
   addEventListener('keydown', (e) => { if (e.key === '/' && !e.target.closest?.('input, [contenteditable]')) { e.preventDefault(); $('q').focus(); } });
   addEventListener('pagehide', save);
   addEventListener('beforeprint', () => editor.paint());

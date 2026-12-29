@@ -3,6 +3,7 @@
   const DN = globalThis.DN;
   const svg = (d, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const I = DN.icons = {
+    chev: svg('<path d="m7 10 5 5 5-5"/>', 14), tick: svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 16),
     logo: '<svg width="24" height="24" viewBox="0 0 128 128" fill="none" aria-hidden="true"><rect x="4" y="4" width="120" height="120" rx="28" fill="#ff0033"/><path d="M42 30 102 64 42 98Z" fill="#fff" stroke="#fff" stroke-width="13" stroke-linejoin="round"/><path d="M47 50H67M47 64H84M47 78H67" stroke="#0f0f0f" stroke-width="9" stroke-linecap="round"/></svg>',
     library: svg('<path d="M4 5v14M8 5v14"/><rect x="12" y="5" width="8" height="14" rx="1.5" transform="rotate(-8 16 12)"/>'),
     side: svg('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M15 4v16"/>'),
@@ -39,9 +40,10 @@
         <div class="bubble pop" role="toolbar" aria-label="Format" hidden></div><div class="insert pop" role="menu" aria-label="Insert" hidden></div>
         <div class="picbar pop" role="toolbar" aria-label="Picture" hidden><button data-pic="s">Small</button><button data-pic="l">Large</button><button data-pic="x" title="Remove picture" aria-label="Remove picture">${I.trash}</button></div>
         <div class="picbar timebar pop" role="toolbar" aria-label="Time of this line" hidden></div>
-        <small class="tip" hidden><kbd>Shift</kbd> <kbd>Enter</kbd> leaves the code</small>`;
+        <small class="tip" hidden><kbd>Shift</kbd> <kbd>Enter</kbd> leaves the code</small>
+        <div class="codes"></div><div class="langs pop" role="menu" aria-label="Language" hidden></div>`;
       this.host = host;
-      [this.rail, this.band, this.sheet, this.bubble, this.menu, this.picbar, this.timebar, this.tip] = host.children;
+      [this.rail, this.band, this.sheet, this.bubble, this.menu, this.picbar, this.timebar, this.tip, this.codes, this.langs] = host.children;
       this.bubble.innerHTML = [['bold', 'Bold (Ctrl+B)', 'bold'], ['italic', 'Italic (Ctrl+I)', 'italic'], ['under', 'Underline (Ctrl+U)', 'underline'], ['strike', 'Strike through', 'strikeThrough'], ['pen', 'Highlight (Ctrl+Shift+H)', 'mark'], ['code', 'Code', 'code'], ['link', 'Link', 'link'], ['h1', 'Heading', 'h1'], ['quote', 'Quote', 'blockquote']]
         .map(([icon, title, cmd]) => `<button data-cmd="${cmd}" title="${title}" aria-label="${title}">${I[icon]}</button>`).join('') + '<form hidden><input type="text" placeholder="Paste a link, then Enter" aria-label="Link address" autocomplete="off" data-1p-ignore data-lpignore="true"></form>';
       this.items = [['text', 'Text', 'p', ''], ['h1', 'Heading', 'h1', '#'], ['h2', 'Small heading', 'h2', '##'], ['ul', 'Bullet list', 'ul', '-'], ['ol', 'Numbered list', 'ol', '1.'], ['todo', 'Checklist', 'todo', '[]'], ['quote', 'Quote', 'blockquote', '>'], ['code', 'Code', 'pre', '```'], ['rule', 'Divider', 'hr', '---'],
@@ -52,7 +54,7 @@
 
     /* Content */
     get html() { return DN.clean(DN.markup(this.sheet.innerHTML)); }
-    set html(value) { this.sheet.innerHTML = DN.clean(value) || '<p><br></p>'; this.trail(); this.pic(null); this.draw(); this.past = []; this.at = -1; this.remember(); }
+    set html(value) { this.sheet.innerHTML = DN.clean(value) || '<p><br></p>'; this.dress(); this.trail(); this.pic(null); this.draw(); this.past = []; this.at = -1; this.remember(); }
     get empty() { return !this.sheet.textContent.trim() && !this.sheet.querySelector('img,li,hr'); }
 
     /* Where the caret is */
@@ -116,6 +118,7 @@
     /** The browser leaves styles behind when it joins lines, and now and then a block inside a block. This puts it right. */
     mend() {
       const { sheet } = this;
+      this.dress();
       if (!sheet.firstChild) { sheet.append(line()); this.caret(sheet.firstChild, false); return; }
       const hollow = () => [...sheet.querySelectorAll('p,h1,h2,h3,li,blockquote,pre')].find((el) => (el.tagName !== 'LI' || !inner(el).length ? !el.textContent && !el.querySelector('br,img,.ts') : !this.own(el).toString() && !this.own(el).cloneContents().querySelector('br,img,.ts')));
       const loose = () => [...sheet.childNodes].some((n) => n.nodeType !== 1 || !/^(P|H[1-3]|UL|OL|BLOCKQUOTE|PRE|FIGURE|HR)$/.test(n.tagName));
@@ -172,6 +175,8 @@
     }
 
     /* Blocks */
+    /** The browser's red spelling lines have no place in code */
+    dress() { for (const pre of this.sheet.querySelectorAll('pre:not([spellcheck])')) pre.setAttribute('spellcheck', 'false'); }
     /** Every line the selection touches */
     units() {
       const r = this.range();
@@ -239,18 +244,30 @@
       const text = this.code(b);
       const at = Math.min(this.before().length, text.length);
       const line = text.slice(text.lastIndexOf('\n', at - 1) + 1, at);
+      const named = at === text.length && !b.hasAttribute('data-lang') && DN.langOf(text); // ```python, as in Markdown
+      if (named) { b.setAttribute('data-lang', named); this.write(b, '', 0); return; }
       if (at === text.length && !line.trim() && (!text.trim() || text.includes('\n'))) { this.leave(b); return; } // Enter on an empty last line
-      const more = `\n${line.match(/^[ \t]*/)[0]}`;
-      const now = text.slice(0, at) + more + text.slice(at);
-      b.textContent = /\n$/.test(now) ? `${now}\n` : now;
-      this.put(b, at + more.length);
+      const deeper = /[{([]\s*$/.test(line) || (/:\s*$/.test(line) && DN.lang(b).key === 'python');
+      const more = `\n${line.match(/^[ \t]*/)[0]}${deeper ? '  ' : ''}`;
+      this.write(b, text.slice(0, at) + more + text.slice(at), at + more.length);
+    }
+    /** New text for a code block, with the caret after so many letters */
+    write(b, text, at) { b.textContent = /\n$/.test(text) || !text ? `${text}\n` : text; this.put(b, at); }
+    /** A closing bracket on a line of its own stands under the line that opened it */
+    closes(b, mark) {
+      const text = this.code(b);
+      const at = Math.min(this.before().length, text.length);
+      const line = text.slice(text.lastIndexOf('\n', at - 1) + 1, at);
+      if (!/^\s* {2}$/.test(line)) return false;
+      this.write(b, text.slice(0, at - 2) + mark + text.slice(at), at - 1);
+      return true;
     }
     /** Tab in code: two spaces at the caret, or every selected line moves */
     shift(b, out) {
       const text = this.code(b);
       const from = Math.min(this.before().length, text.length);
       const to = Math.min(from + this.range().toString().length, text.length);
-      if (from === to && !out) { b.textContent = `${text.slice(0, from)}  ${text.slice(from)}${/\n$/.test(text) ? '\n' : ''}`; this.put(b, from + 2); return; }
+      if (from === to && !out) { this.write(b, `${text.slice(0, from)}  ${text.slice(from)}`, from + 2); return; }
       const start = text.lastIndexOf('\n', from - 1) + 1;
       const lines = text.slice(start, to).split('\n');
       const now = lines.map((l) => (out ? l.replace(/^ {1,2}|^\t/, '') : `  ${l}`));
@@ -539,7 +556,7 @@
     outline(chapters) { this.after(`${chapters.map((c) => `<h2 data-t="${Math.floor(c.t)}">${DN.esc(c.title)}</h2><p><br></p>`).join('')}`); }
 
     /* The margin */
-    changed(typing) { this.mend(); this.trail(); this.remember(typing); this.draw(); this.on.change(); }
+    changed(typing) { this.mend(); this.trail(); this.remember(typing); this.draw(); this.tipNow(); this.on.change(); }
     draw() { cancelAnimationFrame(this.frame); this.frame = requestAnimationFrame(() => this.paint()); }
     paint() {
       const base = this.host.getBoundingClientRect().top;
@@ -551,6 +568,8 @@
         return first[kind];
       };
       const all = DN.shown(this.sheet).map(({ el, t }) => ({ el, t, y: el.getBoundingClientRect().top - base + down(el) })); // read everything first, then write
+      const pres = [...this.sheet.querySelectorAll('pre')];
+      const spots = pres.map((el) => { const r = el.getBoundingClientRect(); return [r.top - base, r.left - this.host.getBoundingClientRect().left, r.width]; });
       while (this.rail.children.length > all.length) this.rail.lastChild.remove();
       all.forEach(({ el, t, y }, n) => {
         const b = this.rail.children[n] || this.rail.appendChild(Object.assign(document.createElement('button'), { type: 'button' }));
@@ -558,6 +577,18 @@
         if (b.dataset.t !== String(t)) { b.textContent = DN.time(t); b.title = `Go to ${DN.time(t)}. Right-click to change it.`; b.dataset.t = t; }
         if (b.style.top !== `${y}px`) b.style.top = `${y}px`;
       });
+      while (this.codes.children.length > pres.length) this.codes.lastChild.remove();
+      pres.forEach((pre, n) => { // the head of a code block: its language, and copy
+        let bar = this.codes.children[n];
+        if (!bar) { bar = this.codes.appendChild(document.createElement('div')); bar.innerHTML = `<button data-code="lang" aria-haspopup="menu" title="Choose the language"><span></span>${I.chev}</button><button data-code="copy" title="Copy the code">Copy</button>`; }
+        bar.pre = pre;
+        const { name } = DN.lang(pre);
+        const label = bar.querySelector('span');
+        if (label.textContent !== name) label.textContent = name;
+        const [top, left, width] = spots[n].map((v) => `${v}px`);
+        Object.assign(bar.style, { top, left, width });
+      });
+      DN.colour(pres);
       this.host.classList.toggle('blank', this.empty);
       this.follow(this.last);
       if (this.shot) this.pic(this.shot);
@@ -637,7 +668,7 @@
         b.classList.toggle('on', /^(bold|italic|underline|strikeThrough)$/.test(c) ? document.queryCommandState(c) : !!el.closest(c === 'link' ? 'a' : c) && this.sheet.contains(el.closest(c === 'link' ? 'a' : c)));
       }
     }
-    closePops() { const open = !this.menu.hidden || !this.bubble.hidden || !this.picbar.hidden || !this.timebar.hidden; this.menu.hidden = true; this.bubble.hidden = true; this.timebar.hidden = true; this.bubble.querySelector('form').hidden = true; this.pic(null); return open; }
+    closePops() { const open = !this.menu.hidden || !this.bubble.hidden || !this.picbar.hidden || !this.timebar.hidden || !this.langs.hidden; this.menu.hidden = true; this.langs.hidden = true; this.bubble.hidden = true; this.timebar.hidden = true; this.bubble.querySelector('form').hidden = true; this.pic(null); return open; }
 
     within(tag) { const n = this.range()?.startContainer; const el = (n?.nodeType === 1 ? n : n?.parentNode)?.closest(tag); return el && this.sheet.contains(el) ? el : null; }
 
@@ -678,7 +709,7 @@
     wire() {
       const { sheet } = this;
       const stop = (el) => el.addEventListener('pointerdown', (e) => { if (!e.target.closest('input')) e.preventDefault(); }); // keeps the selection
-      [this.bubble, this.menu, this.picbar, this.timebar, this.rail].forEach(stop);
+      [this.bubble, this.menu, this.picbar, this.timebar, this.rail, this.codes, this.langs].forEach(stop);
       // The page around us may have an editor of its own (YouTube's comment box), so this setting is only ours while we have the caret
       sheet.addEventListener('focus', () => { this.do('defaultParagraphSeparator', 'p'); this.do('styleWithCSS', false); });
       sheet.addEventListener('blur', () => { this.do('defaultParagraphSeparator', 'div'); });
@@ -687,6 +718,7 @@
         if (/^history/.test(e.inputType)) { e.preventDefault(); this.undo(e.inputType === 'historyUndo' ? -1 : 1); return; }
         const b = this.block();
         if (/^format/.test(e.inputType) && b?.tagName === 'PRE') { e.preventDefault(); return; }
+        if (e.inputType === 'insertText' && b?.tagName === 'PRE' && /^[})\]]$/.test(e.data || '') && this.range().collapsed && this.closes(b, e.data)) { e.preventDefault(); this.changed(true); return; }
         if (e.inputType !== 'insertParagraph' && e.inputType !== 'insertLineBreak') return;
         if (e.inputType === 'insertParagraph' && b?.tagName === 'LI' && isVoid(b) && this.range().collapsed) { e.preventDefault(); const k = this.keep(); this.outdent(b); this.back(k); this.changed(); return; }
         if (b?.tagName === 'PRE') {
@@ -796,12 +828,34 @@
         }
         this.pic(e.target.closest('figure'));
       });
-      sheet.addEventListener('pointerdown', (e) => { if (!e.target.closest('figure')) this.pic(null); this.dragging = true; this.menu.hidden = true; this.timebar.hidden = true; });
+      sheet.addEventListener('pointerdown', (e) => { if (!e.target.closest('figure')) this.pic(null); this.dragging = true; this.menu.hidden = true; this.timebar.hidden = true; this.langs.hidden = true; });
       window.addEventListener('pointerup', () => { if (this.dragging) { this.dragging = false; this.bubbleNow(); } });
       document.addEventListener('selectionchange', () => { const r = this.range(); if (!r) return; this.kept = r.cloneRange(); if (!this.dragging) this.bubbleNow(); this.tipNow(); });
       sheet.addEventListener('blur', () => { this.tip.hidden = true; });
 
       this.rail.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.on.seek(Number(b.dataset.t)); });
+      this.codes.addEventListener('click', async (e) => {
+        const b = e.target.closest('button');
+        const pre = b?.closest('div').pre;
+        if (!pre?.isConnected) return;
+        if (b.dataset.code === 'lang') { this.pickLang(pre, b); return; }
+        try { await navigator.clipboard.writeText(this.code(pre)); b.textContent = 'Copied'; } catch { b.textContent = 'Not copied'; }
+        clearTimeout(b.timer);
+        b.timer = setTimeout(() => { b.textContent = 'Copy'; }, 1400);
+      });
+      this.langs.addEventListener('click', (e) => {
+        const k = e.target.closest('button')?.dataset.lang;
+        if (k === undefined || !this.coding?.isConnected) return;
+        if (k) this.coding.setAttribute('data-lang', k); else this.coding.removeAttribute('data-lang');
+        this.langs.hidden = true;
+        this.changed();
+      });
+      this.langs.addEventListener('keydown', (e) => {
+        const all = [...this.langs.children];
+        const i = all.indexOf(this.root.activeElement);
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length].focus(); }
+        if (e.key === 'Escape') { e.stopPropagation(); this.langs.hidden = true; this.focus(); }
+      });
       this.rail.addEventListener('contextmenu', (e) => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); this.timed = b.line; this.times(b.getBoundingClientRect()); });
       this.timebar.addEventListener('click', (e) => {
         const by = e.target.closest('button')?.dataset.by;
@@ -872,6 +926,26 @@
       this.sheet.focus({ preventScroll: true });
       if (near?.isConnected && !/^(FIGURE|HR)$/.test(near.tagName)) this.caret(near, false);
       this.changed();
+    }
+    /** The list of languages, under the name on the code block */
+    pickLang(pre, button) {
+      const same = this.coding === pre && !this.langs.hidden;
+      this.closePops();
+      if (same) return;
+      this.coding = pre;
+      const { key, picked, name } = DN.lang(pre);
+      const auto = DN.guess(pre.textContent);
+      this.langs.innerHTML = [['', auto ? `Automatic (${DN.LANGS.find(([k]) => k === auto)[1]})` : 'Automatic'], ...DN.LANGS].map(([k, n]) => `<button role="menuitemradio" data-lang="${k}" aria-checked="${k ? picked && k === key : !picked}">${I.tick}<span>${n}</span></button>`).join('');
+      this.langs.hidden = false;
+      const home = this.host.getBoundingClientRect();
+      const r = button.getBoundingClientRect();
+      const view = this.host.closest('.scroll, #page, .body')?.getBoundingClientRect() || { top: 0, bottom: innerHeight };
+      const tall = this.langs.offsetHeight;
+      const up = r.bottom + 4 + tall > Math.min(view.bottom, innerHeight) && r.top - 4 - tall > Math.max(view.top, 0);
+      this.langs.style.left = `${r.left - home.left}px`;
+      this.langs.style.top = `${(up ? r.top - 4 - tall : r.bottom + 4) - home.top}px`;
+      this.langs.setAttribute('aria-label', `Language, now ${name}`);
+      this.langs.querySelector('[aria-checked=true]').scrollIntoView({ block: 'nearest' });
     }
     /** Says how to get out, while the caret is in code */
     tipNow() {

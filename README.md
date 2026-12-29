@@ -69,6 +69,7 @@ Learning from a video has a cost nobody counts: you pause, change the tab, write
 **Writing**
 - Times in the margin, set back three seconds, because you write after you hear. While the video plays, a small playhead in the margin shows which line belongs to the moment. A wrong time? Right-click it.
 - Headings, lists, checklists, quotes, code, highlights and links. Markdown habits work (`#`, `-`, `1.`, `[]`, `>`), and `/` lists everything you can insert. Enter twice or `Shift Enter` leaves a code block, and `Ctrl Enter` starts a fresh line below anything.
+- **Code in colour:** a code block finds out its language by itself (20 of them, from C and Java to SQL and the shell), or takes the one you name, as in ` ```python `. It keeps the indent, has a copy button, and arrives in Markdown and Notion with its language.
 - Video frames, small or large, inside the text.
 - The chapters of the video as headings, ready to fill in.
 - Undo that reaches back over frames, quotes and lists too.
@@ -201,7 +202,7 @@ The slope says which way is **up**. Walk the other way.
 ```mermaid
 flowchart LR
     Y["YouTube page<br/>player, transcript, chapters"] --> C["content.js<br/>reads the player"]
-    C --> P["panel.js + editor.js<br/>the notebook, in a shadow root"]
+    C --> P["panel.js + editor.js + code.js<br/>the notebook, in a shadow root"]
     S["Chrome side panel<br/>sidepanel.js"] <-->|port| C
     S --> P2["the same panel.js + editor.js"]
     P --> D[("chrome.storage.local")]
@@ -213,6 +214,7 @@ flowchart LR
 ```
 
 - **One panel, two places.** The window in the page and Chrome's side panel run the same code. Each hands it a small "player" object, so it does not know which one it is in.
+- **Colours are painted, not written.** The colours of code are CSS custom highlights, ranges the browser keeps beside the page. The text of a note is never wrapped in anything, so typing, undo and saving do not know about them.
 - **Notes are cleaned, not trusted.** Whatever comes in (a paste, an old note, a backup) is rebuilt from a short list of allowed elements in [`core.js`](core.js). Video titles are only ever shown as text.
 - **The editor does its own lists, pastes and undo.** The browser's own commands leave a list inside a paragraph or a font inside a word now and then. After every change the note is checked, and put right if anything is out of place.
 - **It keeps out of YouTube's way.** The notebook lives in a shadow root, so neither side's styles reach the other, and what you type never triggers YouTube's single-letter keys.
@@ -226,6 +228,7 @@ flowchart LR
 ```text
 manifest.json     permissions, scripts and keys
 core.js           times, cleaning, storage, Markdown, Notion blocks, zip
+code.js           the language and the colours of code
 editor.js         the sheet of paper: margin, blocks, shortcuts, menus
 panel.js, .css    the notebook around it: marks, transcript, playlist, sharing
 content.js        YouTube's side: player, transcript, chapters, progress bar
@@ -241,7 +244,7 @@ tests/            a stand-in YouTube page and the checks that run on it
 
 ## Tests
 
-165 checks run in a real Chromium with the extension loaded, on a page built like YouTube's, including its rule against unsafe scripts. They cover writing, marks, frames, transcript, captions, full screen, two tabs at once, the side panel, notes from version 1, hostile titles, backups, the library and Notion (with a stand-in for its server).
+196 checks run in a real Chromium with the extension loaded, on a page built like YouTube's, including its rule against unsafe scripts. They cover writing, code, marks, frames, transcript, captions, full screen, two tabs at once, the side panel, notes from version 1, hostile titles, backups, the library and Notion (with a stand-in for its server).
 
 On top of that, [`tests/storm.mjs`](tests/storm.mjs) presses hundreds of random keys, pastes and undos, and after each one checks that no letter was lost, that the caret is not trapped and that the note is saved as it stands on the screen.
 
