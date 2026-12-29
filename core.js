@@ -7,7 +7,7 @@
   // The stored value is the colour, as in version 1, so old marks keep their meaning
   DN.KINDS = [['#ff0000', 'Important'], ['#3498db', 'Idea'], ['#2ecc71', 'Example'], ['#f1c40f', 'Question'], ['#9b59b6', 'Review']];
   DN.kind = (color) => Math.max(0, DN.KINDS.findIndex(([c]) => c === color));
-  DN.DEFAULTS = { theme: 'auto', accentColor: '#ff0000', pauseTyping: false, showTimes: true, hideInFullscreen: true, notionToken: '', notionDbId: '', box: null };
+  DN.DEFAULTS = { theme: 'auto', accentColor: '#ff0033', pauseTyping: false, showTimes: true, hideInFullscreen: true, notionToken: '', notionDbId: '', box: null };
 
   /* Small things */
   DN.esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -28,6 +28,8 @@
   const BLOCK = 'p,div,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,pre,figure,hr,table,tr,section,article,header,footer,main,dl,dt,dd';
   const PICTURE = /^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=]+$/i;
 
+  /** An element's HTML. A line end right after <pre> gets lost on reading, so it is written twice. */
+  DN.markup = (html) => html.replace(/(<pre[^>]*>)\n/g, '$1\n\n');
   DN.clean = (html) => {
     const doc = document.implementation.createHTMLDocument('');
     const make = (tag, from) => {
@@ -81,6 +83,7 @@
     const list = (from, to) => {
       const el = doc.createElement(from.tagName.toLowerCase());
       if (from.matches('.todo')) el.className = 'todo';
+      if (el.tagName === 'OL' && Number(from.getAttribute('start')) > 1) el.setAttribute('start', Math.floor(Number(from.getAttribute('start')))); // a list that goes on after a picture
       for (const n of from.children) {
         if (/^(UL|OL)$/.test(n.tagName)) { (el.lastElementChild || el.appendChild(doc.createElement('li'))).append(...list(n, doc.createElement('div')).childNodes); continue; }
         if (n.tagName !== 'LI') continue;
@@ -128,7 +131,7 @@
         const tag = el.tagName;
         if (tag === 'UL' || tag === 'OL') list(el, to);
         else if (tag === 'HR') to.append(doc.createElement('hr'));
-        else if (tag === 'PRE') { const p = make('pre', el); const own = el.cloneNode(true); own.querySelectorAll('br').forEach((b) => b.replaceWith('\n')); p.textContent = own.textContent.replace(/[\u200B\uFEFF]/g, ''); to.append(p); }
+        else if (tag === 'PRE') { const p = make('pre', el); const own = el.cloneNode(true); own.querySelectorAll('br').forEach((b) => b.replaceWith('\n')); p.textContent = own.textContent.replace(/[\u200B\uFEFF]/g, '').replace(/\s+$/, ''); to.append(p); }
         else if (tag === 'BLOCKQUOTE') { const q = make('blockquote', el); inline(el, q); to.append(q); }
         else if (tag === 'TR') { const p = doc.createElement('p'); p.textContent = [...el.children].map((c) => c.textContent.trim()).join(' | '); to.append(p); }
         else if (/^H\d$/.test(tag)) { const h = make(`h${Math.min(3, Number(tag[1]))}`, el); inline(el, h); to.append(h); }
@@ -139,7 +142,7 @@
     };
     const out = doc.createElement('div');
     blocks(parse(html), out);
-    return out.innerHTML;
+    return DN.markup(out.innerHTML);
   };
 
   /* One saved video */
@@ -155,6 +158,46 @@
   DN.hasContent = (e) => !!e && (!!e.bookmarks?.length || !DN.isEmptyHtml(e.htmlNotes || e.notes));
   DN.plain = (html) => { const b = parse(html); b.querySelectorAll('p,h1,h2,h3,li,pre,blockquote,br').forEach((n) => n.after(' ')); return b.textContent.replace(/\s+/g, ' ').trim(); };
 
+  /** The #tags in a note */
+  DN.tags = (text) => [...new Set([...text.matchAll(/(?:^|[\s(])#([\p{L}\d][\p{L}\d_-]{1,29})(?![\p{L}\d_#-])/gu)].map((m) => m[1].toLowerCase()).filter((t) => /\p{L}/u.test(t)))];
+
+  /* Questions made from a note, for remembering it instead of only reading it again.
+     What you made bold, marked or wrote as code is covered. Under a line that asks something the next line is the answer. Of any other line you get the first words. */
+  DN.cards = (html) => {
+    const lines = [...parse(html).querySelectorAll('h1,h2,h3,p,li,blockquote')];
+    const out = [];
+    let under = '';
+    const own = (el) => { const c = el.cloneNode(true); c.querySelectorAll('ul,ol').forEach((x) => x.remove()); c.querySelectorAll('br').forEach((x) => x.replaceWith(' ')); return c; };
+    const said = (c) => c.textContent.replace(/\s+/g, ' ').trim();
+    const cover = (text) => `<span class="cover">${DN.esc(text)}</span>`;
+    let since = null;
+    for (let i = 0; i < lines.length; i++) {
+      const el = lines[i];
+      const c = own(el);
+      const text = said(c);
+      const t = el.getAttribute('data-t');
+      if (t !== null) since = Number(t);
+      if (/^H\d$/.test(el.tagName)) { under = text; continue; }
+      if (!text) continue;
+      const card = { under, t: t === null ? since : Number(t), text };
+      const next = lines[i + 1] && !/^H\d$/.test(lines[i + 1].tagName) ? said(own(lines[i + 1])) : '';
+      if (/\?$/.test(text) && next) { out.push({ ...card, html: `${DN.esc(text)}<br>${cover(next)}` }); i++; continue; }
+      const keys = [...c.querySelectorAll('b,mark,code')].filter((k) => k.textContent.trim() && !k.parentElement.closest('b,mark,code'));
+      if (keys.length && keys.map((k) => k.textContent).join('').replace(/\s/g, '').length < text.replace(/\s/g, '').length * 0.8) {
+        const parts = [];
+        const walk = (n) => { for (const x of n.childNodes) if (x.nodeType === 3) parts.push(DN.esc(x.data)); else if (keys.includes(x)) parts.push(cover(x.textContent)); else walk(x); };
+        walk(c);
+        out.push({ ...card, html: parts.join('') });
+        continue;
+      }
+      const words = text.split(' ');
+      if (words.length < 4) continue; // too short to leave a clue
+      const shown = Math.min(4, Math.ceil(words.length / 4));
+      out.push({ ...card, html: `${DN.esc(words.slice(0, shown).join(' '))} ${cover(words.slice(shown).join(' '))}` });
+    }
+    return out;
+  };
+
   /* Which blocks show their time: a new one every ten seconds or more, so the margin stays quiet */
   DN.shown = (root) => {
     const out = [];
@@ -169,6 +212,8 @@
   };
 
   /* Storage */
+  /** The same text for the same entry; Chrome gives the parts of an object back in another order */
+  DN.print = (entry) => entry && JSON.stringify(entry, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
   const local = () => chrome.storage.local;
   DN.store = {
     key: (id) => PREFIX + id,
@@ -210,7 +255,7 @@
     let md = `---\ntitle: ${JSON.stringify(v.title || `Video ${id}`)}\nsource: ${DN.link(id)}\n${v.channel ? `channel: ${JSON.stringify(v.channel)}\n` : ''}${entry.created ? `created: ${new Date(entry.created).toISOString().slice(0, 10)}\n` : ''}tags: [youtube]\n---\n\n# ${v.title || `Video ${id}`}\n\n`;
     if (entry.bookmarks.length) md += `## Marks\n\n${entry.bookmarks.map((b) => `- [${DN.time(b.time)}](${DN.link(id, b.time)}) ${b.name} (${DN.KINDS[DN.kind(b.color)][1].toLowerCase()})`).join('\n')}\n\n`;
     const items = (list, depth) => [...list.children].map((li, i) => {
-      const lead = list.className === 'todo' ? `- [${li.hasAttribute('data-done') ? 'x' : ' '}] ` : list.tagName === 'OL' ? `${i + 1}. ` : '- ';
+      const lead = list.className === 'todo' ? `- [${li.hasAttribute('data-done') ? 'x' : ' '}] ` : list.tagName === 'OL' ? `${i + (Number(list.getAttribute('start')) || 1)}. ` : '- ';
       const pad = ' '.repeat(depth);
       return `${pad}${lead}${at.has(li) ? `${at.get(li)} ` : ''}${inlineMd(li).trim()}\n${[...li.children].filter((c) => /^(UL|OL)$/.test(c.tagName)).map((c) => items(c, depth + (list.tagName === 'OL' ? 3 : 2))).join('')}`;
     }).join('');

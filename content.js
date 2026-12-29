@@ -27,6 +27,62 @@
     if (heard.length > 200) heard.splice(0, 100);
   };
 
+  /* The transcript: YouTube shows it in a panel of its own. It is opened out of sight, read once and closed again. */
+  const said = { id: null, lines: null, busy: null };
+  const ROWS = 'transcript-segment-view-model, ytd-transcript-segment-renderer';
+  const rows = () => [...document.querySelectorAll(ROWS)].map((r) => ({ t: DN.seconds(text($('.ytwTranscriptSegmentViewModelTimestamp, .segment-timestamp', r)) || 'x'), text: text($('.ytAttributedStringHost, .segment-text', r)) })).filter((l) => l.text && Number.isFinite(l.t));
+  async function readTranscript(id) {
+    const opener = () => $('ytd-video-description-transcript-section-renderer button');
+    const here = () => ($('ytd-watch-flexy')?.getAttribute('video-id') ?? id) === id && !!text($('ytd-watch-metadata h1'));
+    for (let i = 0; i < 25 && !(here() && (opener() || i > 6)); i++) await sleep(100);
+    if (!opener() || videoId() !== id) return [];
+    const print = (all) => JSON.stringify(all.slice(0, 6)) + all.length;
+    const before = rows();
+    const shown = $(ROWS)?.closest('ytd-engagement-panel-section-list-renderer');
+    if (before.length && shown && shown.offsetParent !== null) return before; // the reader has it open
+    const old = said.print; // the rows of the video before may still be there
+    const veil = document.createElement('style');
+    veil.textContent = 'ytd-engagement-panel-section-list-renderer[target-id*="transcript"]{position:fixed!important;left:0;top:0;width:400px;opacity:0!important;pointer-events:none!important}';
+    document.head.append(veil);
+    const writing = host.shadowRoot.activeElement;
+    const y = scrollY;
+    opener().click();
+    let all = [];
+    for (let i = 0, n = -1; i < 80; i++) { await sleep(100); all = rows(); if (all.length && all.length === n && print(all) !== old) break; n = all.length; }
+    if (print(all) === old) all = [];
+    said.print = all.length ? print(all) : old;
+    const box = $(ROWS)?.closest('ytd-engagement-panel-section-list-renderer') || $('ytd-engagement-panel-section-list-renderer[target-id*="transcript"][visibility$="EXPANDED"]');
+    box?.querySelector('#visibility-button button, ytd-engagement-panel-title-header-renderer #visibility-button button')?.click();
+    await sleep(60);
+    if (box?.getAttribute('visibility')?.endsWith('EXPANDED')) box.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_HIDDEN');
+    if (scrollY !== y) scrollTo(0, y);
+    if (writing && host.shadowRoot.activeElement !== writing) writing.focus({ preventScroll: true });
+    setTimeout(() => veil.remove(), 500);
+    return all;
+  }
+  async function transcript() {
+    const id = videoId();
+    if (!id) return [];
+    if (said.id === id && said.lines) return said.lines;
+    if (said.id !== id || !said.busy) { said.id = id; said.lines = null; said.busy = readTranscript(id).then((all) => { if (said.id === id) { said.busy = null; if (all.length) said.lines = all; else said.none = id; } return all; }, () => { said.busy = null; return []; }); }
+    return said.busy;
+  }
+  /** What was just said, in whole sentences where the transcript has full stops */
+  function lately(all, now, back) {
+    const at = (t) => { const i = all.findIndex((l) => l.t > t) - 1; return i === -2 ? all.length - 1 : i; };
+    let to = at(now + 0.5);
+    if (to < 0) return null;
+    let from = to;
+    const ends = (l) => /[.?!]["')\]]*$/.test(l.text);
+    const start = () => { for (let i = 0; i < 4 && from > 0 && !ends(all[from - 1]); i++) from--; };
+    if (all.slice(Math.max(0, to - 20), to + 20).some(ends)) {
+      start();
+      if (from > 0 && now - all[from].t < 4) { from--; start(); } // that sentence has only begun; the one before it is meant too
+      for (let i = 0; i < 2 && to < all.length - 1 && !ends(all[to]); i++) to++;
+    } else while (from > 0 && all[from].t > now - back) from--;
+    return { t: all[from].t, text: all.slice(from, to + 1).map((l) => l.text).join(' ') };
+  }
+
   const list = () => {
     const id = new URLSearchParams(location.search).get('list');
     const panel = id && [...document.querySelectorAll('ytd-playlist-panel-renderer')].find((p) => $('ytd-playlist-panel-video-renderer', p));
@@ -34,6 +90,10 @@
     const videos = [...panel.querySelectorAll('ytd-playlist-panel-video-renderer')].map((v) => ({ id: new URL($('a[href*="v="]', v)?.href || location.href).searchParams.get('v'), title: text($('#video-title', v)) })).filter((v, i, all) => v.id && all.findIndex((x) => x.id === v.id) === i);
     return videos.length ? { id, title: text($('#header-description h3 a, .title', panel)) || 'Playlist', videos } : null;
   };
+
+  // A long playlist is read once a second, not at every beat
+  let listed = { at: 0 };
+  const playlist = () => { if (Date.now() - listed.at > 1000 || listed.of !== location.href) listed = { at: Date.now(), of: location.href, is: list() }; return listed.is; };
 
   /* What the panel may ask the page to do. The side panel asks for the same things through a port. */
   const player = {
@@ -46,7 +106,7 @@
         id, ad: isAd(), time: v?.currentTime || 0, length: Number.isFinite(v?.duration) ? v.duration : 0, playing: !!v && !v.paused && !v.ended,
         title: right ? text($('ytd-watch-metadata h1 yt-formatted-string, h1.title yt-formatted-string')) || document.title.replace(/^\(\d+\)\s*/, '').replace(/ - YouTube$/, '') : '',
         channel: right ? text($('ytd-watch-metadata ytd-channel-name a, #owner ytd-channel-name a')) : '',
-        list: list(),
+        list: playlist(),
       };
     },
     seek(t) { const v = video(); if (v && !isAd()) { v.currentTime = t; beat(); } },
@@ -54,7 +114,10 @@
     play() { video()?.play()?.catch(() => {}); },
     pause() { video()?.pause(); },
     shot() { const v = video(); return v ? DN.shrink(v) : null; },
-    async said(back) {
+    transcript,
+    async said(back, look) {
+      const all = look && said.none !== videoId() ? await transcript() : said.id === videoId() && said.lines;
+      if (all?.length) return lately(all, video()?.currentTime || 0, back);
       readCaptions();
       const button = $('.ytp-subtitles-button');
       const now = video()?.currentTime || 0;
@@ -77,11 +140,14 @@
     dark: () => document.documentElement.hasAttribute('dark'),
     /** The column beside the video: the notes cover suggestions, not the video */
     column() {
-      const r = $('ytd-watch-flexy:not([theater]) #secondary')?.getBoundingClientRect();
       const v = movie()?.getBoundingClientRect();
-      if (!r || !v || r.width < 300 || r.left < v.right - 4) return null;
+      if (!v?.width) return null;
+      // The room beside the video, whatever YouTube has put there: it moves its columns about now and then
+      const x = Math.max(v.right + 16, $('#secondary')?.getBoundingClientRect().left || 0);
+      const w = Math.min(460, innerWidth - x - 16);
+      if (w < 300) return null;
       const y = Math.max(72, Math.min(v.top, 120));
-      return { x: r.left, y, w: r.width - 8, h: Math.min(760, innerHeight - y - 16) };
+      return { x, y, w, h: Math.min(760, innerHeight - y - 16) };
     },
   };
 
@@ -101,9 +167,15 @@
     if (Date.now() - seen > 1000) { seen = Date.now(); furniture(); if (s.list && s.length && !s.ad && s.time / s.length > 0.9) DN.watched(s.list.id, s.id, true); }
   }
 
+  /* Captions are read as they change; only the player is watched, not the whole page */
+  let watched = null;
+  const ears = new MutationObserver((all) => { if (all.some((m) => (m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest?.('.ytp-caption-window-container'))) readCaptions(); });
+  function listen() { if (movie() === watched) return; ears.disconnect(); watched = movie(); if (watched) ears.observe(watched, { subtree: true, childList: true, characterData: true }); }
+
   /* Buttons in the player and ticks on its progress bar */
   function furniture() {
     if (!videoId()) return;
+    listen();
     const bar = $('#movie_player .ytp-right-controls');
     if (bar && !$('.dn-open')) {
       const make = (cls, label, icon, command) => {
@@ -116,7 +188,7 @@
         return b;
       };
       const into = $('.ytp-right-controls-left', bar) || bar;
-      into.prepend(make('dn-open', 'Notes (Alt+N)', DN.icons.logo.replace(/width="22" height="22"/, 'width="24" height="24"').replace('var(--accent)', '#ff3b3b'), 'notes'), make('dn-mark', 'Mark this moment (Alt+B)', DN.icons.mark.replace(/width="18" height="18"/, 'width="24" height="24"'), 'mark-moment'));
+      into.prepend(make('dn-open', 'Notes (Alt+N)', DN.icons.logo, 'notes'), make('dn-mark', 'Mark this moment (Alt+B)', DN.icons.mark.replace(/width="18" height="18"/, 'width="24" height="24"'), 'mark-moment'));
     }
     ticks();
   }
@@ -145,7 +217,7 @@
   }
 
   function act(command) {
-    if (!alive()) { panel?.toast('YT DeepNote was updated. Reload this page to go on.'); return; }
+    if (!alive()) { panel?.toast('Notehead was updated. Reload this page to go on.'); return; }
     if (side) { side.postMessage({ command }); return; }
     panel?.command(command);
   }
@@ -168,7 +240,7 @@
     panel.paused = true;
     panel.show(false);
     port.onMessage.addListener(async ({ ask, what, args = [] }) => {
-      if (!['seek', 'toggle', 'play', 'pause', 'shot', 'said', 'captions', 'chapters', 'go'].includes(what)) return;
+      if (!['seek', 'toggle', 'play', 'pause', 'shot', 'said', 'transcript', 'captions', 'chapters', 'go'].includes(what)) return;
       const value = await player[what](...args);
       if (ask) port.postMessage({ answer: ask, value });
     });
@@ -186,7 +258,7 @@
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(css);
     host = document.createElement('div');
-    host.id = 'yt-deepnote';
+    host.id = 'notehead';
     host.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:0;height:0;z-index:2300';
     const shadow = host.attachShadow({ mode: 'open' });
     shadow.adoptedStyleSheets = [sheet];
@@ -209,7 +281,6 @@
     }, true);
     document.addEventListener('fullscreenchange', screen);
     new MutationObserver(() => { if (panel.settings.theme === 'auto') panel.look(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['dark'] });
-    new MutationObserver((all) => { if (all.some((m) => (m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest?.('.ytp-caption-window-container'))) readCaptions(); }).observe(document.body, { subtree: true, childList: true, characterData: true });
     document.addEventListener('yt-navigate-finish', beat);
     const timer = setInterval(() => { if (alive()) beat(); else clearInterval(timer); }, 250);
     beat();

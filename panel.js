@@ -3,18 +3,16 @@
   const DN = globalThis.DN;
   const I = DN.icons;
   const { esc, time } = DN;
-  const KEYS = [['Alt N', 'Open or close your notes'], ['Alt B', 'Mark this moment'], ['Alt T', 'Put the time in the text'], ['Alt S', 'Put the video frame in the text'], ['Alt Q', 'Quote what was just said'], ['Alt J', 'Back 5 seconds'], ['Alt K', 'Play or pause'], ['Alt L', 'Forward 5 seconds'], ['/', 'Everything you can insert']];
   const CODES = { KeyN: 'notes', KeyB: 'mark-moment', KeyT: 'time', KeyS: 'shot', KeyQ: 'said', KeyJ: 'back', KeyK: 'toggle', KeyL: 'forward' };
   /** The command behind a key press, if there is one */
   DN.hotkey = (e) => (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey ? CODES[e.code] : undefined);
-  const NOTION_ID = (text) => text.trim().split('?')[0].replace(/-/g, '').match(/[0-9a-f]{32}(?![0-9a-f])/i)?.[0] || '';
 
   const HTML = (side) => `
-    <section class="panel" ${side ? '' : 'role="dialog"'} aria-label="YT DeepNote">
+    <section class="panel" ${side ? '' : 'role="dialog"'} aria-label="Notehead">
       <header>
-        <span class="logo" title="YT DeepNote">${I.logo}</span>
+        <span class="logo" title="Notehead">${I.logo}</span>
         <nav role="tablist">
-          <button role="tab" data-view="notes">Notes</button><button role="tab" data-view="marks">Marks<i></i></button><button role="tab" data-view="list" hidden>Playlist<i></i></button>
+          <button role="tab" data-view="notes">Notes</button><button role="tab" data-view="marks">Marks<i></i></button><button role="tab" data-view="said">Transcript</button><button role="tab" data-view="list" hidden>List<i></i></button>
         </nav>
         <button class="ic" data-do="library" title="All your notes" aria-label="All your notes">${I.library}</button>
         <button class="ic" data-do="menu" title="Save, share and settings" aria-label="Save, share and settings" aria-haspopup="menu">${I.more}</button>
@@ -30,6 +28,7 @@
         <div class="line" role="slider" tabindex="0" aria-label="Position in the video" aria-valuemin="0"><span class="done"></span><span class="ticks"></span></div><b class="long"></b></div>
       <div class="scroll" data-pane="notes"><div class="host"></div></div>
       <div class="scroll" data-pane="marks" hidden></div>
+      <div class="scroll" data-pane="said" hidden></div>
       <div class="scroll" data-pane="list" hidden></div>
       <div class="scroll" data-pane="settings" hidden></div>
       <div class="scroll off" data-pane="off" hidden><h2>Open a YouTube video</h2><p>Your notes for it appear here, and the times you write down lead back to the video.</p><button class="solid" data-do="library">See all your notes</button></div>
@@ -76,7 +75,7 @@
         if (set.length) this.look();
         const mine = this.id && changes[DN.store.key(this.id)];
         // Written by another tab or the library: take it over unless there is unsaved writing here
-        if (mine && !this.dirty && !this.paused && JSON.stringify(mine.newValue) !== this.wrote) this.fill(DN.entry(mine.newValue));
+        if (mine && !this.dirty && !this.paused && DN.print(mine.newValue) !== this.wrote) this.fill(DN.entry(mine.newValue));
         if (changes.playlists) this.drawList();
       });
       return this;
@@ -119,6 +118,7 @@
       this.el.classList.toggle('idle', off);
       if (view === 'marks') this.drawMarks();
       if (view === 'list') this.drawList();
+      if (view === 'said') this.drawSaid();
       if (view === 'settings') this.drawSettings();
       if (view === 'notes') this.editor.draw();
     }
@@ -140,6 +140,9 @@
     async load(id) {
       await this.flush();
       this.id = id || null;
+      clearTimeout(this.resume); // the next video is not the one that was waiting
+      this.held = false;
+      this.said = null;
       this.view = this.view === 'settings' ? 'settings' : 'notes';
       if (!id) { this.entry = DN.entry(); this.go(this.view); return; }
       const entry = await DN.store.get(id);
@@ -176,12 +179,12 @@
       entry.edited = Date.now();
       entry.created ||= entry.edited;
       try {
-        if (DN.hasContent(entry)) { this.wrote = JSON.stringify(entry); await DN.store.set(id, entry); } else { this.wrote = undefined; await DN.store.remove(id); }
+        if (DN.hasContent(entry)) { this.wrote = DN.print(entry); await DN.store.set(id, entry); } else { this.wrote = undefined; await DN.store.remove(id); }
         if (this.id === id && !this.dirty) this.say('Saved');
       } catch (e) {
         if (this.id === id) this.dirty = true;
         this.say('Not saved');
-        this.toast(chrome.runtime?.id ? `Could not save: ${e.message}` : 'YT DeepNote was updated. Copy anything new, then reload this page.');
+        this.toast(chrome.runtime?.id ? `Could not save: ${e.message}` : 'Notehead was updated. Copy anything new, then reload this page.');
       }
     }
 
@@ -200,6 +203,7 @@
       line.setAttribute('aria-valuemax', Math.round(state.length || 0));
       line.setAttribute('aria-valuenow', Math.round(state.time || 0));
       line.setAttribute('aria-valuetext', time(state.time));
+      if (this.open && this.view === 'said') this.followSaid();
       if (this.open && this.view === 'notes') this.editor.follow(state.ad ? undefined : state.time);
       const list = state.list;
       if (list?.id !== was.list?.id || list?.videos.length !== was.list?.videos.length || list && state.id !== was.id) this.drawList();
@@ -240,10 +244,10 @@
         if (src) editor.picture(src, at); else this.toast('This video does not let its picture be copied.');
       }
       if (name === 'said') {
-        const heard = await player.said(15);
+        const heard = await player.said(8, true);
         if (heard?.text) editor.quote(heard.text, heard.t);
         else if (heard?.off) this.toast('This reads the captions. They are off.', 'Turn them on', () => player.captions());
-        else this.toast(heard?.none ? 'This video has no captions to quote.' : 'Nothing was said in the last 15 seconds.');
+        else this.toast(heard?.none ? 'This video has neither a transcript nor captions.' : 'Nothing was said just now.');
       }
       if (name === 'chapters') {
         const list = await player.chapters();
@@ -272,6 +276,56 @@
     }
     rename(id) { const f = this.$(`[data-pane=marks] li[data-id="${CSS.escape(id)}"] input`); f?.focus(); f?.select(); }
 
+    /* What is said, line by line */
+    async drawSaid() {
+      const pane = this.$('[data-pane=said]');
+      if (this.said) return;
+      const { id } = this;
+      this.said = { lines: [], at: -1 };
+      pane.innerHTML = '<div class="none"><p>Reading the transcript</p></div>';
+      const lines = await this.player.transcript();
+      if (this.id !== id) return;
+      if (!lines?.length) { this.said = null; pane.innerHTML = '<div class="none"><h2>No transcript</h2><p>YouTube has none for this video, or it is still being made.</p></div>'; return; }
+      this.said = { lines, at: -1, last: -9 };
+      pane.innerHTML = `<div class="seek">${I.search}<input type="text" placeholder="Find a word" aria-label="Find in the transcript" autocomplete="off" spellcheck="false"><small role="status"></small></div>
+        <ol class="said">${lines.map((l, i) => `<li><button class="t" data-seek="${l.t}">${time(l.t)}</button><button class="words" data-seek="${l.t}">${esc(l.text)}</button><button class="ic" data-quote="${i}" title="Quote this in your note" aria-label="Quote this line in your note">${I.quote}</button></li>`).join('')}</ol>`;
+      pane.querySelector('input').addEventListener('input', (e) => this.findSaid(e.target.value));
+      const still = () => { this.said && (this.said.touched = Date.now()); };
+      pane.onwheel = still;
+      pane.onpointerdown = still;
+      this.followSaid();
+    }
+    findSaid(text) {
+      const q = text.trim().toLowerCase();
+      const rows = this.$('ol.said').children;
+      let n = 0;
+      this.said.lines.forEach((l, i) => {
+        const at = q ? l.text.toLowerCase().indexOf(q) : -1;
+        rows[i].hidden = !!q && at < 0;
+        if (at >= 0) n++;
+        rows[i].children[1].innerHTML = at < 0 ? esc(l.text) : `${esc(l.text.slice(0, at))}<mark>${esc(l.text.slice(at, at + q.length))}</mark>${esc(l.text.slice(at + q.length))}`;
+      });
+      this.$('.seek small').textContent = q ? `${n} ${n === 1 ? 'line' : 'lines'}` : '';
+      if (!q) { this.said.at = -1; this.said.touched = 0; this.followSaid(); }
+    }
+    /** Keeps the line that is spoken in sight, unless you are looking around yourself */
+    followSaid() {
+      const s = this.said;
+      if (!s?.lines.length || this.state.ad) return;
+      let i = s.lines.findIndex((l) => l.t > (this.state.time || 0) + 0.3) - 1;
+      if (i === -2) i = s.lines.length - 1;
+      if (i === s.at) return;
+      const rows = this.$('ol.said').children;
+      rows[s.at]?.classList.remove('on');
+      s.at = i;
+      const row = rows[i];
+      if (!row) return;
+      row.classList.add('on');
+      const pane = this.$('[data-pane=said]');
+      if (Date.now() - (s.touched || 0) > 5000 && !this.$('.seek input').value) pane.scrollTo({ top: row.offsetTop - pane.clientHeight / 2.6, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches || !s.settled || Math.abs(row.offsetTop - pane.scrollTop) > 1500 ? 'auto' : 'smooth' });
+      s.settled = true;
+    }
+
     /* Playlist */
     async drawList() {
       const list = this.state.list;
@@ -287,39 +341,9 @@
     }
 
     /* Settings */
-    drawSettings() {
-      const s = this.settings;
-      const toggle = (key, name, text) => `<label class="row"><span><b>${name}</b><small>${text}</small></span><input type="checkbox" class="switch" data-set="${key}" ${s[key] ? 'checked' : ''}></label>`;
-      this.$('[data-pane=settings]').innerHTML = `<div class="prefs">
-        <h2>Look</h2>
-        <div class="row"><span><b>Theme</b></span><div class="seg" role="radiogroup" aria-label="Theme">${[['auto', 'Like YouTube'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => `<button role="radio" aria-checked="${s.theme === k}" data-theme="${k}">${n}</button>`).join('')}</div></div>
-        <div class="row"><span><b>Accent</b></span><div class="dots">${['#ff0000', '#ff7a1a', '#f2b705', '#1fa971', '#2f7df6', '#a259ff'].map((c) => `<button data-accent="${c}" aria-label="Accent ${c}" class="${s.accentColor.toLowerCase() === c ? 'on' : ''}" style="--c:${c}"></button>`).join('')}<input type="color" data-set="accentColor" value="${esc(s.accentColor)}" aria-label="Another colour" title="Another colour"></div></div>
-        <h2>Writing</h2>
-        ${toggle('pauseTyping', 'Pause while I type', 'The video waits, and goes on two seconds after you stop.')}
-        ${toggle('showTimes', 'Times in the margin', 'Every line remembers when you wrote it.')}
-        ${this.side ? '' : toggle('hideInFullscreen', 'Stay away in full screen', 'Alt N still brings your notes back.')}
-        <h2>Notion</h2>
-        <ol class="steps"><li>Make an integration at <a href="https://www.notion.so/my-integrations" target="_blank" rel="noopener">notion.so/my-integrations</a> and copy its secret.</li><li>In Notion, open the database for your notes. In its menu choose Connections and add the integration.</li><li>Copy the link of that database and put both here.</li></ol>
-        <label class="field">Secret<input type="password" data-notion="notionToken" value="${esc(s.notionToken)}" placeholder="ntn_" autocomplete="off" data-1p-ignore data-lpignore="true"></label>
-        <label class="field">Link of the database<input type="text" data-notion="notionDbId" value="${esc(s.notionDbId)}" placeholder="https://www.notion.so/..." autocomplete="off" spellcheck="false"></label>
-        <div class="row"><small class="says" role="status">The secret stays in this browser and goes only to Notion.</small><button class="solid" data-do="connect">Save and check</button></div>
-        <h2>Keys</h2>
-        <dl class="keys">${KEYS.map(([k, what]) => `<div><dt>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}</dt><dd>${what}</dd></div>`).join('')}</dl>
-        <p class="dim">Notes stay in this browser. Make a backup of all of them in the library.</p></div>`;
-    }
+    drawSettings() { this.$('[data-pane=settings]').innerHTML = DN.prefs(this.settings, { side: this.side }); }
     set(patch) { Object.assign(this.settings, patch); this.look(); DN.store.saveSettings(patch); }
-    async connect() {
-      const says = this.$('.says');
-      const token = this.$('[data-notion=notionToken]').value.trim();
-      const typed = this.$('[data-notion=notionDbId]').value;
-      const database = NOTION_ID(typed);
-      if (!token && !typed.trim()) { this.set({ notionToken: '', notionDbId: '' }); says.textContent = 'Notion is off.'; return; }
-      if (!token || !database) { says.textContent = token ? 'That is not the link of a database. Open the database as a full page and copy its link.' : 'The secret is missing.'; return; }
-      this.set({ notionToken: token, notionDbId: database });
-      says.textContent = 'Checking';
-      const r = await chrome.runtime.sendMessage({ type: 'NOTION_TEST', token, database }).catch((e) => ({ error: e.message }));
-      says.textContent = r?.ok ? `Connected to "${r.name}".` : r?.error || 'Notion did not answer.';
-    }
+    connect() { return DN.connect(this.$('[data-pane=settings]'), (patch) => this.set(patch)); }
 
     /* Share */
     async share(how) {
@@ -355,6 +379,7 @@
         if (!b || !el.contains(b) || b.closest('.host') || b.closest('.toast')) return;
         const d = b.dataset;
         if (d.view) this.go(d.view);
+        else if (d.quote) { const i = Number(d.quote); const l = this.said.lines[i]; this.editor.quote(l.text, l.t, this.said.last === i - 1); this.said.last = i; this.toast('Quoted in your note'); }
         else if (d.seek) this.player.seek(Number(d.seek));
         else if (d.watch) DN.watched(this.state.list.id, d.watch);
         else if (d.video) this.player.go(d.video, this.state.list?.id);

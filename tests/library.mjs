@@ -84,12 +84,12 @@ const dl = async (f) => {
   return [d.suggestedFilename(), fs.readFileSync(await d.path())];
 };
 await step('list', async () => {
-  ok('four videos', (await h.locator('#list li').count()) === 4, await h.locator('#list').innerText());
-  ok('newest first', /Neural/.test(await h.locator('#list li').first().innerText()));
+  ok('four videos', (await h.locator('#list [data-id]').count()) === 4, await h.locator('#list').innerText());
+  ok('newest first', /Neural/.test(await h.locator('#list [data-id]').first().innerText()));
   await h.keyboard.press('/');
   await h.keyboard.type('chain');
   await sleep(200);
-  ok('search', (await h.locator('#list li').count()) === 1 && (await h.locator('#list mark').count()) >= 1);
+  ok('search', (await h.locator('#list [data-id]').count()) === 1 && (await h.locator('#list mark').count()) >= 1);
   await h.fill('#q', '');
   await h.selectOption('#sort', 'title');
   await sleep(100);
@@ -117,11 +117,64 @@ await step('edit', async () => {
   ok('edited', /in short/.test((await get('yt_data_abc12345678')).htmlNotes));
   ok('list follows', (await h.locator('#list [aria-current]').count()) === 1);
 });
+await step('writing goes on after it was saved', async () => {
+  await h.keyboard.type(' and');
+  await sleep(1000);
+  await h.keyboard.type(' sweet');
+  await sleep(900);
+  ok('caret stays', /in short and sweet/.test((await get('yt_data_abc12345678')).htmlNotes), (await get('yt_data_abc12345678')).htmlNotes.slice(0, 120));
+});
+await step('pad', async () => {
+  await h.click('#brand');
+  const t = await h.locator('#last').innerText();
+  ok('last lines on the pad', /Neural networks/.test(t) && /for x in y|End/.test(t), t);
+  ok('from the last moment', /Go on from 1:50/.test(t) && /t=110s/.test(await h.locator('#last .screen').getAttribute('href')), t);
+  await h.locator('#last [data-open]').click();
+  ok('pad opens the note', (await h.locator('.sheet').innerText()).includes('in short'));
+});
+await step('marks', async () => {
+  await h.click('[data-go=marks]');
+  ok('all marks', (await h.locator('.row-of').count()) === 2);
+  await h.click('[data-kind=Question]');
+  ok('one kind', (await h.locator('.row-of').count()) === 1 && /t=65s/.test(await h.locator('.row-of').getAttribute('href')));
+  await h.click('[data-kind-all]');
+  await h.fill('#q', 'fast');
+  ok('search in marks', (await h.locator('.row-of').count()) === 1);
+});
+await step('to do', async () => {
+  await h.click('[data-go=todo]');
+  ok('open ones only', (await h.locator('.job').count()) === 1 && /by hand/.test(await h.locator('.job').innerText()));
+  await h.locator('.job button').click();
+  await sleep(200);
+  ok('ticked in the note', ((await get('yt_data_abc12345678')).htmlNotes.match(/data-done/g) || []).length === 2 && (await h.locator('.job [aria-checked=true]').count()) === 1);
+  await h.locator('.job button').click();
+  await sleep(200);
+  ok('and back', ((await get('yt_data_abc12345678')).htmlNotes.match(/data-done/g) || []).length === 1);
+});
+await step('settings here too', async () => {
+  await h.click('#gear');
+  await h.click('[data-theme=light]');
+  await sleep(200);
+  ok('theme kept', (await get('theme')) === 'light' && !(await h.locator('#lib').evaluate((e) => e.classList.contains('dark'))));
+  await h.click('[data-theme=auto]');
+});
+await step('a link opens the video with notes', async () => {
+  await h.click('#brand');
+  await h.fill('#q', 'https://youtu.be/new12345678?si=x');
+  const [v] = await Promise.all([b.c.waitForEvent('page'), h.locator('[data-new]').click()]);
+  await v.waitForSelector('#notehead', { state: 'attached' });
+  await sleep(2600);
+  ok('right video', /v=new12345678/.test(v.url()));
+  ok('notes open', await v.locator('.panel').isVisible());
+  await v.close();
+  await h.fill('#q', '');
+  await h.locator('#list button', { hasText: 'Neural' }).click();
+});
 let backup;
 await step('all', async () => {
   await h.click('#more');
   const [n1] = await dl(() => h.locator('[data-all=zip]').click());
-  ok('all zip', /^YT DeepNote .*zip$/.test(n1));
+  ok('all zip', /^Notehead .*zip$/.test(n1));
   await h.click('#more');
   const [, j] = await dl(() => h.locator('[data-all=backup]').click());
   backup = j;
@@ -136,13 +189,13 @@ await step('delete', async () => {
   ok('undo', !!(await get('yt_data_abc12345678')) && /in short/.test(await h.locator('.sheet').innerText()));
   await b.sw.evaluate(() => chrome.storage.local.remove('yt_data_ghi12345678'));
   await sleep(300);
-  ok('list follows removal', (await h.locator('#list li').count()) === 3);
+  ok('list follows removal', (await h.locator('#list [data-id]').count()) === 3);
   await h.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: backup });
   await sleep(500);
   ok('restored', !!(await get('yt_data_ghi12345678')) && /1 note restored/.test(await h.locator('#toast').innerText()), await h.locator('#toast').innerText());
   await h.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from('{"x":1}') });
   await sleep(200);
-  ok('wrong file said', /not a YT DeepNote backup/.test(await h.locator('#toast').innerText()));
+  ok('wrong file said', /not a Notehead backup/.test(await h.locator('#toast').innerText()));
 });
 await h.setViewportSize({ width: 420, height: 800 });
 await h
@@ -157,6 +210,19 @@ await h.emulateMedia({ media: 'print' });
 await sleep(300);
 await pic(h, 'print');
 ok('library clean', !(await h.evaluate(() => window.HACK)));
+await h.emulateMedia({ media: 'screen' });
+await step('first visit', async () => {
+  const kept = await b.sw.evaluate(async () => { const all = await chrome.storage.local.get(null); await chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith('yt_data_'))); return all; });
+  await sleep(300);
+  await h.click('#brand');
+  ok('says how to begin', /remember when you wrote them/.test(await h.locator('#start').innerText()));
+  await h.fill('#start input', 'hello');
+  await h.locator('#start form button').click();
+  ok('wrong link said', /not the link/.test(await h.locator('.wrong').innerText()));
+  await b.sw.evaluate((all) => chrome.storage.local.set(all), kept);
+  await sleep(400);
+  ok('notes come back', (await h.locator('#list [data-id]').count()) === 4);
+});
 // Playlist, side panel, two tabs
 const p = await b.open('v=abc12345678&list=PL1');
 const sheet = p.locator('.sheet');
@@ -184,7 +250,7 @@ await step('two tabs', async () => {
   await q.keyboard.press('End');
   await q.keyboard.type(' XY');
   await sleep(1000);
-  ok('other tab follows', /in short XY/.test(await sheet.innerText()));
+  ok('other tab follows', /XY/.test(await sheet.innerText()));
   await q.close();
 });
 await step('side panel', async () => {
@@ -226,7 +292,7 @@ await step('share', async () => {
   await p.fill('[data-notion=notionToken]', 'x');
   await p.fill('[data-notion=notionDbId]', 'https://www.notion.so/me/Study-0123456789abcdef0123456789abcdef?v=fedcba98765432100123456789abcdef');
   await p.locator('[data-do=connect]').click();
-  await sleep(1500);
+  await p.locator('.says', { hasText: 'reached' }).waitFor({ timeout: 6000 }).catch(() => {});
   ok('id from the link', (await get('notionDbId')) === '0123456789abcdef0123456789abcdef');
   ok('no network said', /reached/.test(await p.locator('.says').innerText()), await p.locator('.says').innerText());
 });

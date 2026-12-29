@@ -14,7 +14,7 @@
   });
   const player = {
     seek: (t) => tell('seek', t), toggle: () => tell('toggle'), play: () => tell('play'), pause: () => tell('pause'), captions: () => tell('captions'), go: (id, list) => tell('go', id, list),
-    shot: () => ask('shot'), said: (back) => ask('said', back), chapters: () => ask('chapters'), dark: () => dark,
+    shot: () => ask('shot'), said: (back, look) => ask('said', back, look), transcript: () => ask('transcript'), chapters: () => ask('chapters'), dark: () => dark,
   };
   const panel = new DN.Panel(document.body, player, true);
 

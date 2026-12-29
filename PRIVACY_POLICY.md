@@ -1,8 +1,8 @@
-# Privacy policy of YT DeepNote
+# Privacy policy of Notehead
 
-Last updated: 28 December 2026
+Last updated: 29 December 2026
 
-YT DeepNote keeps your notes on your own computer. There is no account, no server of ours, no analytics and no advertising. We cannot see your notes.
+Notehead keeps your notes on your own computer. There is no account, no server of ours, no analytics and no advertising. We cannot see your notes.
 
 ## What is stored, and where
 
@@ -14,12 +14,13 @@ YT DeepNote keeps your notes on your own computer. There is no account, no serve
 
 ## What the extension reads
 
-On YouTube pages it reads the video's position, title, channel, chapters, playlist and the captions shown on the screen, to put times, names and quotes in your notes. Captions are kept in memory only, until you quote them or leave the video.
+On YouTube pages it reads the video's position, title, channel, chapters, playlist, transcript and the captions shown on the screen, to put times, names and quotes in your notes. The transcript is read when you open its tab or quote from it. Transcript and captions are kept in memory only, until you quote them or leave the video.
 
 ## Connections it makes
 
 - **Notion** (`api.notion.com`): only if you connect it, and only when you press Send to Notion or Save and check. The note goes straight from your browser to Notion. [Notion's privacy policy](https://www.notion.com/privacy) applies there.
 - **YouTube's picture server** (`i.ytimg.com`): the library shows the thumbnail of each video you have notes on.
+- **YouTube** (`www.youtube.com/oembed`): when a note from the first version has no title, the library asks YouTube for the title and channel of that video, without your sign-in.
 
 There are no other connections.
 
@@ -38,4 +39,4 @@ Delete a note in the library, or remove the extension: Chrome then deletes every
 
 ## Changes and contact
 
-Changes to this policy appear in this file with a new date. For questions, open an issue at [github.com/SpicyFalcon619/YT-DeepNote/issues](https://github.com/SpicyFalcon619/YT-DeepNote/issues).
+Changes to this policy appear in this file with a new date. For questions, open an issue at [github.com/SpicyFalcon619/notehead/issues](https://github.com/SpicyFalcon619/notehead/issues).

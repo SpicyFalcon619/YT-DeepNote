@@ -1,5 +1,5 @@
 /* panel.css: the notebook, its paper and its margin. Used in the page (inside a shadow root), the side panel and the library. */
-.dn { --accent: #ff0000; --on-accent: #fff; --bg: #fff; --raise: #f3f3f2; --ink: #141414; --dim: #5f5f5f; --line: rgba(0,0,0,.11); --hover: rgba(0,0,0,.06); --pen: #ffe88a; --shade: 0 2px 6px rgba(0,0,0,.1), 0 18px 50px rgba(0,0,0,.22);
+.dn { --accent: #ff0033; --on-accent: #fff; --bg: #fff; --raise: #f3f3f2; --ink: #141414; --dim: #5f5f5f; --line: rgba(0,0,0,.11); --hover: rgba(0,0,0,.06); --pen: #ffe88a; --shade: 0 2px 6px rgba(0,0,0,.1), 0 18px 50px rgba(0,0,0,.22);
   color: var(--ink); font: 400 14px/1.45 Roboto, "Segoe UI", system-ui, -apple-system, sans-serif; text-align: left; color-scheme: light; -webkit-font-smoothing: antialiased; }
 .dn.dark { --bg: #161616; --raise: #232323; --ink: #f1f1f1; --dim: #a5a5a5; --line: rgba(255,255,255,.12); --hover: rgba(255,255,255,.09); --pen: #6b5a12; --shade: 0 2px 8px rgba(0,0,0,.5), 0 22px 60px rgba(0,0,0,.6); color-scheme: dark; }
 .dn *, .dn *::before, .dn *::after { box-sizing: border-box; }
@@ -61,9 +61,12 @@
 .scroll > .paper { display: flex; flex-direction: column; } .paper .sheet { flex: 1; }
 .rail button { position: absolute; left: 0; width: var(--m); padding-right: 9px; text-align: right; font-size: 11.5px; line-height: 18px; font-variant-numeric: tabular-nums; color: var(--dim); z-index: 1; }
 .rail button:hover { color: var(--ink); text-decoration: underline; }
-.band { position: absolute; left: 0; right: 0; background: linear-gradient(90deg, var(--accent), transparent 92%); opacity: 0; transition: top .25s, height .25s; pointer-events: none; mix-blend-mode: normal; }
-.band { -webkit-mask: linear-gradient(rgba(0,0,0,.1), rgba(0,0,0,.1)); mask: linear-gradient(rgba(0,0,0,.1), rgba(0,0,0,.1)); }
-.no-times .paper { --m: 0px; } .no-times .rail, .no-times .paper::before { display: none; } .no-times .sheet { padding-left: 20px; }
+.rail button.on { color: var(--ink); font-weight: 600; }
+/* The line that belongs to this moment: a piece of the margin lights up, and the playhead sits on it */
+.band { position: absolute; left: calc(var(--m) - 1px); width: 3px; border-radius: 2px; background: var(--accent); opacity: 0; transition: top .25s, height .25s, opacity .25s; pointer-events: none; }
+.band::before { content: ""; position: absolute; left: -3px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.tip { position: absolute; right: 20px; font-size: 11.5px; color: var(--dim); pointer-events: none; }
+.no-times .paper { --m: 0px; } .no-times .rail, .no-times .band, .no-times .paper::before { display: none; } .no-times .sheet { padding-left: 20px; }
 .paper.blank .sheet::before { content: "Write what you hear. The time lands in the margin by itself."; position: absolute; color: var(--dim); pointer-events: none; max-width: calc(100% - var(--m) - 40px); }
 .paper.blank .sheet::after { content: "Type / to insert a frame, a quote or a list."; position: absolute; margin-top: 30px; color: var(--dim); pointer-events: none; font-size: 13px; }
 
@@ -99,6 +102,14 @@
 .share { top: 42px; right: 12px; max-height: 330px; cursor: default; } .share hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
 .toast { position: fixed; left: 50%; bottom: 72px; z-index: 20; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(420px, calc(100vw - 24px)); padding: 10px 16px; border-radius: 10px; background: #f6f6f6; color: #111; box-shadow: 0 8px 30px rgba(0,0,0,.35); font-size: 13.5px; } .dn:not(.dark) .toast { background: #1c1c1c; color: #fff; }
 .toast button { font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+
+/* The transcript */
+.seek { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 9px 16px; background: var(--bg); border-bottom: 1px solid var(--line); color: var(--dim); } .seek input { flex: 1; min-width: 0; padding: 2px 0; border: 0; background: none; outline: none; color: var(--ink); } .seek small { font-size: 12px; white-space: nowrap; }
+.dn ol.said { list-style: none; margin: 0; padding: 6px 8px 40px; } .said li { position: relative; display: flex; align-items: flex-start; padding: 1px 4px; border-radius: 8px; } .said li:hover, .said li:focus-within { background: var(--hover); }
+.said .t { flex: none; width: 50px; padding: 6px 11px 6px 0; text-align: right; font-size: 11.5px; line-height: 20px; font-variant-numeric: tabular-nums; color: var(--dim); } .said .words { flex: 1; min-width: 0; padding: 6px 4px; text-align: left; line-height: 20px; }
+.said li.on .words { font-weight: 600; } .said li.on .t { color: var(--ink); font-weight: 600; } .said li.on::before { content: ""; position: absolute; left: 53px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--accent); } .said mark { background: var(--pen); color: inherit; border-radius: 3px; }
+.said .words { margin-left: 8px; } .said .ic { opacity: 0; } .said li:hover .ic, .said .ic:focus-visible { opacity: 1; }
+.timebar { align-items: center; } .timebar b { padding: 0 4px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* Marks and the playlist */
 .dn ol.marks, .dn ol.videos { list-style: none; margin: 0; padding: 8px; }

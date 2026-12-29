@@ -37,7 +37,7 @@ await step('open', async () => {
   await p.keyboard.press('Alt+KeyN');
   await sheet.waitFor();
   await sleep(300);
-  ok('caret in sheet', await p.evaluate(() => document.querySelector('#yt-deepnote').shadowRoot.activeElement?.className === 'sheet'));
+  ok('caret in sheet', await p.evaluate(() => document.querySelector('#notehead').shadowRoot.activeElement?.className === 'sheet'));
   await pic('blank');
   const r = await p.locator('.panel').boundingBox();
   const m = await p.locator('#movie_player').boundingBox();
@@ -77,7 +77,9 @@ await step('write', async () => {
   ok('saved said', (await p.locator('.saved').innerText()) === 'Saved');
 });
 await step('captions', async () => {
+  await p.evaluate(() => document.querySelector('ytd-video-description-transcript-section-renderer').remove()); // a video without a transcript
   await p.locator('footer [data-do=said]').click();
+  await p.locator('.toast').waitFor();
   ok('captions off said', /captions/i.test(await p.locator('.toast').innerText()));
   await p.locator('.toast button').click();
   await jump(50);

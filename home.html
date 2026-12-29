@@ -3,38 +3,50 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Your notes: YT DeepNote</title>
+  <title>Notehead</title>
   <link rel="icon" href="icons/icon48.png">
   <link rel="stylesheet" href="panel.css">
   <link rel="stylesheet" href="home.css">
 </head>
 <body>
-  <div class="dn lib" id="lib">
-    <aside>
-      <div class="top"><span class="logo" id="logo"></span><h1>Your notes</h1><button class="ic" id="more" aria-haspopup="menu" aria-label="Backup and export" title="Backup and export"></button>
-        <div class="share pop" id="menu" role="menu" hidden>
-          <button role="menuitem" data-all="zip"><span>Export all as Markdown</span></button><button role="menuitem" data-all="backup"><span>Save a backup</span></button><button role="menuitem" data-all="restore"><span>Restore a backup</span></button>
-        </div></div>
-      <div class="find"><label id="find"><input type="search" id="q" placeholder="Search your notes" aria-label="Search" autocomplete="off"></label>
-        <select id="sort" aria-label="Order"><option value="edited">Last edited</option><option value="title">Title</option><option value="channel">Channel</option></select></div>
-      <ol id="list" aria-label="Videos"></ol>
-      <p class="dim" id="count" role="status"></p>
-    </aside>
-    <main id="page">
-      <div id="empty" class="none"></div>
-      <article id="note" hidden>
-        <button id="back" class="ic" aria-label="Back to the list"></button>
-        <div class="head"><a id="thumb" target="_blank" rel="noopener"><img alt=""></a><div><h2 id="title"></h2><p id="about" class="dim"></p>
-          <div class="acts" id="acts"></div></div></div>
-        <ol id="marks" aria-label="Marks"></ol>
-        <div class="host"></div>
-      </article>
-    </main>
+  <div class="dn lib" id="lib" data-view="start">
+    <header class="mast">
+      <button id="brand" aria-label="Notehead, all videos"><span id="logo"></span><span class="name">Notehead</span></button>
+      <nav id="tabs" aria-label="Views"><button data-go="videos">Videos<i></i></button><button data-go="marks">Marks<i></i></button><button data-go="todo">To do<i></i></button></nav>
+      <label id="find"><input type="search" id="q" placeholder="Search, or paste a YouTube link" aria-label="Search your notes, or paste a YouTube link" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
+      <button class="ic" id="gear" data-go="settings" aria-label="Settings" title="Settings"></button>
+      <button class="ic" id="more" aria-haspopup="menu" aria-label="Backup and export" title="Backup and export"></button>
+      <div class="share pop" id="menu" role="menu" hidden>
+        <button role="menuitem" data-all="zip"><span>Export all as Markdown</span></button><button role="menuitem" data-all="backup"><span>Save a backup</span></button><button role="menuitem" data-all="restore"><span>Restore a backup</span></button>
+      </div>
+    </header>
+    <div class="body">
+      <section id="start" aria-label="How to begin"></section>
+      <section id="last" aria-label="Where you stopped"></section>
+      <aside id="shelf">
+        <div class="bar"><h1 id="count" role="status"></h1><select id="sort" aria-label="Order"><option value="edited">Last edited</option><option value="title">Title</option><option value="channel">Channel</option></select></div>
+        <div id="tags" class="chips" role="group" aria-label="Tags"></div>
+        <ol id="list" aria-label="Videos"></ol>
+        <p id="safe"></p>
+      </aside>
+      <main id="page">
+        <article id="note">
+          <button id="back">All videos</button>
+          <div class="head"><a id="thumb" target="_blank" rel="noopener"></a><div><h2 id="title"></h2><p id="about" class="dim"></p><div class="acts" id="acts"></div></div></div>
+          <ol id="marks" aria-label="Marks"></ol>
+          <section id="quiz" aria-label="Test yourself"></section>
+          <div class="host"></div>
+        </article>
+      </main>
+      <section id="across"></section>
+      <section id="settings" aria-label="Settings"></section>
+    </div>
     <div class="toast" role="status" id="toast" hidden></div>
     <input type="file" id="file" accept="application/json,.json" hidden>
   </div>
   <script src="core.js"></script>
   <script src="editor.js"></script>
+  <script src="prefs.js"></script>
   <script src="home.js"></script>
 </body>
 </html>

@@ -7,6 +7,9 @@ async function library(id) {
   await chrome.tabs.create({ url: id ? `${base}#${encodeURIComponent(id)}` : base });
 }
 
+// Right after installing: the page that says how to begin
+chrome.runtime.onInstalled.addListener(({ reason }) => { if (reason === 'install') library(); });
+
 chrome.action.onClicked.addListener(async (tab) => {
   if (!onVideo(tab)) { library(); return; }
   // A page that was open before the extension was installed has no notes yet: loading it again brings them

@@ -1,5 +1,39 @@
 # Changelog
 
+# Notehead v2.1.0
+
+**A new name.** YT DeepNote is now Notehead: *note* plus *playhead*. The old name was too close to Deepnote, a data notebook, and began with YouTube's own letters. Your notes, marks and settings stay where they are, and backups from YT DeepNote can still be restored.
+
+**New**
+
+- **A new logo** in YouTube's colours: a play button with a note written in it.
+- **Transcript.** What is said, line by line, beside the video. It follows along, finds a word, jumps to a line and quotes it.
+- **Test yourself.** Notehead covers the important part of each line and asks you. What you did not know leads back to its moment in the video.
+- **A new library.** It opens with the video you stopped at and the last lines you wrote, then all your videos with their marks on the picture.
+- **Marks from every video** in one place, by kind, and **to do from every video:** tick a line there and it is ticked in the note.
+- **Tags.** Write `#calculus` in a note and find every note with it.
+- **Paste a YouTube link** in the search to open that video with your notes.
+- **A first page that explains itself,** instead of an empty white one. The settings can be opened from the library too.
+- **Correct the time of a line** with a right-click on it. `Ctrl K` makes a link, and an address you type becomes one.
+
+**Better**
+
+- `Alt Q` quotes whole sentences from the transcript. Captions no longer have to be on.
+- The line that is playing is shown by a small playhead in the margin instead of a red band across the text.
+- Search opens the note at the words it found.
+- The library says when your last backup was. Notes from the first version get their titles back.
+- The notes find their place beside the video in YouTube's new layout too, and long notes with many frames stay quick.
+
+**Fixed**
+
+- **You can leave a code block.** Enter twice, `Shift Enter` or the arrow down; `Ctrl Enter` gets you out of anything.
+- Undo works after a frame, a quote or a list was put in.
+- A frame or a quote put into the middle of a list stays there, and the numbers go on.
+- Tab, Backspace and pasting in lists no longer mix up the note. Pasting several lines into a list or a quote keeps them apart.
+- Text pasted at a time in the text is no longer lost, and code may begin with an empty line.
+- Highlight and code work over several lines at once.
+- The library no longer loads the note again after it saved it, so the cursor stays where you write.
+
 # YT DeepNote v2.0.0
 
 Rewritten from the first line. Notes, bookmarks, playlists and settings from version 1 are kept.
