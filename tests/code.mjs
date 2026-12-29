@@ -46,7 +46,7 @@ await step('C', async () => {
   const { htmlNotes } = await b.get('yt_data_abc12345678');
   ok('only the text is saved', /<pre[^>]*>#include&lt;stdio.h&gt;\nint main\(\) \{\n {2}printf/.test(htmlNotes) && !/spellcheck|<span|style=/.test(htmlNotes), htmlNotes);
   await p.locator('.codes [data-code=copy]').click();
-  ok('copy says so', (await p.locator('.codes [data-code=copy]').innerText()) === 'Copied');
+  ok('copy says so', await p.locator('.codes [data-code=copy]', { hasText: 'Copied' }).waitFor({ timeout: 1300 }).then(() => true, () => false));
   ok('copied the code', (await p.evaluate(() => navigator.clipboard.readText())).replace(/\r/g, '') === await code());
 });
 await step('pick', async () => {

@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node tests/lines.mjs && node tests/code.mjs && node tests/notes.mjs && node tests/said.mjs && node tests/library.mjs && node tests/recall.mjs && node tests/storm.mjs",
+    "test": "node tests/all.mjs",
     "zip": "git archive --format=zip -o notehead.zip HEAD manifest.json background.js core.js code.js editor.js prefs.js panel.js content.js sidepanel.js home.js panel.css home.css sidepanel.html home.html icons fonts LICENSE"
   },
   "devDependencies": { "playwright-core": "1.66.1" }
